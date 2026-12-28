@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Sinuca Online — versão 12</title>
+<title>Sinuca Online — versão 13</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
@@ -78,7 +78,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  <div class="panel">
   <h1>🎱 SINUCA</h1>
   <p class="sub">sinuca online, cada um no seu celular</p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 12</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 13</p>
   <button class="btn create" id="btnCreate">👥 CRIAR SALA E CONVIDAR</button>
   <div class="small">você cria a sala e manda o convite no WhatsApp.<br>Teu amigo só toca no link e já entra — sem digitar código, sem instalar nada.</div>
   <button class="btn" id="btnSolo" style="font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
@@ -106,7 +106,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <button class="btn whats" id="btnWhats">💬 MANDAR CONVITE NO WHATSAPP</button>
   <button class="btn alt" id="btnCopy">📋 COPIAR LINK</button>
   <div id="waitLink"></div>
-  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 12</p>
+  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 13</p>
   <button class="btn hidden" id="btnRetryWait">TENTAR DE NOVO</button>
   <p class="status" id="waitStatus">esperando ele entrar…</p>
   <p class="small" id="waitDiag"></p>
@@ -120,7 +120,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <p class="sub" style="font-size:19px;font-weight:800">entrando na sala do teu amigo…</p>
   <p class="status" id="joiningStatus">conectando…</p>
   <p class="small" id="joiningDiag"></p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 12</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 13</p>
   <button class="btn ghost" id="btnCancelJoin">cancelar</button>
  </div>
 </div>
@@ -135,12 +135,12 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  </div>
 </div>
 
-<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 12</b></div></div>
+<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 13</b></div></div>
 <div id="powerWrap" class="hidden" title="Força: puxe pra baixo e solte"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓</div></div>
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL" title="Ajuste fino da mira ◀" aria-label="Ajuste fino da mira para a esquerda">◀</button><button class="ctl" id="btnFineR" title="Ajuste fino da mira ▶" aria-label="Ajuste fino da mira para a direita">▶</button><button class="ctl small" id="btnSpinCtl" title="Efeito: onde o taco bate na branca" aria-label="Efeito">◎</button><button class="ctl" id="btnMuteCtl" title="Som ligado/desligado" aria-label="Som">🔊</button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart" title="Recomeçar" aria-label="Recomeçar">↻</button><button class="ctl" data-solo="back" title="Bolas de volta" aria-label="Bolas de volta">🎱</button><button class="ctl" data-solo="menu" title="Voltar ao menu" aria-label="Voltar ao menu">←</button></div>
 <button id="btnFs" class="hidden" title="Tela cheia" aria-label="Tela cheia">⛶</button>
-<div id="hint" class="hidden">arraste pra mirar · puxe FORÇA ↓ e solte!</div>
+<div id="hint" class="hidden">arraste ← → pra girar a mira · puxe FORÇA ↓ e solte!</div>
 <div id="spinModal" class="hidden"><div id="spinBox"><div style="font-weight:900;font-size:18px">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
 <div id="toast" class="hidden"></div>
@@ -606,19 +606,44 @@ function afterResolve(){
  if(mode==="online"&&isHost)sendMsg({t:"snapshot",snap:snapshot()});
 }
 function snapshot(){
+ // angulo exibido: na minha vez o meu; na vez do amigo, o dele (remoteAim).
+ // Antes ia sempre o aimAngle local do anfitriao — velho na vez do Jogador 2 —
+ // e o snapshot puxava a mira do convidado de volta pra esse angulo.
+ const shownAngle=myTurn()?aimAngle
+  :(remoteAim&&Number.isFinite(remoteAim.angle)?remoteAim.angle:aimAngle);
  return{balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,active:b.active,q:b.q||ballQ(b.n)})),
-  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message,aimAngle};
+  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message,aimAngle:shownAngle};
 }
 function applySnapshot(s){
+ const snapTurn=(s.turn===1?1:0);
+ const snapPhase=["aim","ballInHand","over"].includes(s.phase)?s.phase:"aim";
+ // MIRA LOCAL AUTORITATIVA: se ja era minha vez e continua sendo, nenhum
+ // snapshot (tardio, duplicado, de reconexao) sobrescreve meu angulo,
+ // forca, efeito ou fase. Era isso que brigava com o dedo do Jogador 2:
+ // o anfitriao mandava snapshot com o angulo velho dele e a mira do
+ // convidado voltava pra tras no meio do arrasto.
+ const localAim=mode==="online"&&connected&&myPlayer!==null&&
+  snapTurn===myPlayer&&turn===myPlayer&&
+  (phase==="aim"||phase==="ballInHand")&&
+  (snapPhase==="aim"||snapPhase==="ballInHand");
+ const keep={angle:aimAngle,power,spin:{...spin},phase,placing};
  for(const sb of (s.balls||[])){const b=balls.find(x=>x.n===sb.n);
   if(b&&Number.isFinite(sb.x)&&Number.isFinite(sb.y)){b.x=sb.x;b.y=sb.y;b.active=!!sb.active;b.vx=0;b.vy=0;if(sb.q&&Number.isFinite(sb.q.w))b.q=sb.q;}}
- turn=(s.turn===1?1:0);groups=Array.isArray(s.groups)?s.groups:[null,null];
+ turn=snapTurn;groups=Array.isArray(s.groups)?s.groups:[null,null];
  winner=(s.winner===0||s.winner===1)?s.winner:null;breaker=(s.breaker===1?1:0);message=s.message||"";
  // snapshot nunca deixa a mesa parada presa fora da mira
- phase=["aim","ballInHand","over"].includes(s.phase)?s.phase:"aim";
- placing=phase==="ballInHand";spin={x:0,y:0};power=0;stoppedSince=0;
- if(Number.isFinite(s.aimAngle)){aimAngle=s.aimAngle;remoteAim={angle:s.aimAngle};}
- else if(!Number.isFinite(aimAngle)){aimAngle=0;remoteAim={angle:0};}
+ phase=snapPhase;stoppedSince=0;
+ if(localAim){
+  aimAngle=keep.angle;power=keep.power;spin=keep.spin;
+  phase=keep.phase;placing=keep.placing;remoteAim=null;
+ }else{
+  placing=phase==="ballInHand";spin={x:0,y:0};power=0;
+  if(myPlayer!==null&&snapTurn!==myPlayer){
+   // vez do amigo: angulo do snapshot e a mira DELE, nao mexe na minha
+   if(Number.isFinite(s.aimAngle))remoteAim={angle:s.aimAngle};
+  }else if(Number.isFinite(s.aimAngle)){aimAngle=s.aimAngle;remoteAim={angle:s.aimAngle};}
+  else if(!Number.isFinite(aimAngle)){aimAngle=0;remoteAim={angle:0};}
+ }
  $("placeBtn").classList.toggle("hidden",!(placing&&myTurn()));
  if(phase==="over")showOver();else $("over").classList.add("hidden");
 }
@@ -1186,18 +1211,33 @@ cv.addEventListener("pointerdown",e=>{
  if(phase==="ballInHand"){
   drag={kind:"place",id:e.pointerId};moveCueTo(p);return;
  }
- // mirar tipo volante: arrastar o dedo pra DIREITA na tela gira a mira no
- // sentido horario (pra direita), pra ESQUERDA gira anti-horario — medido em
- // pixels fisicos da tela (em retrato a mesa gira, o gesto nao).
- // Sensibilidade alta e imediata, sem suavizacao: arrasto curto e fino,
- // arrasto longo acelera (100px ~ 43 graus; na v9 eram ~18).
- drag={kind:"aim",id:e.pointerId,startClientX:e.clientX,startAngle:aimAngle};
+ // MIRA v13 (padrao 8 Ball Pool): arrastar o dedo em qualquer lugar da
+ // mesa gira o taco ao redor da branca, DIRETO e no mesmo frame.
+ // Incremental (delta de cada movimento), sem ancora no ponto inicial,
+ // sem suavizacao, sem inercia, sem eixo morto: horizontal e o eixo
+ // principal (direita = horario, esquerda = anti-horario, em pixels
+ // fisicos da tela — retrato e paisagem o gesto e o mesmo) e o vertical
+ // ajuda (baixo = horario, cima = anti). 100px horizontais ~ 52 graus,
+ // igual pros dois jogadores. Mesmo caminho de codigo P1/P2/solo.
+ drag={kind:"aim",id:e.pointerId,lastX:e.clientX,lastY:e.clientY};
 });
+const AIM_RAD_PER_PX=0.0090; // 100px -> 0,90 rad -> ~52 graus
+function normAngle(a){
+ while(a>Math.PI)a-=Math.PI*2;
+ while(a<-Math.PI)a+=Math.PI*2;
+ return a;
+}
 cv.addEventListener("pointermove",e=>{
  if(!drag||drag.id!==e.pointerId)return;
  if(drag.kind==="aim"){
-  const d=e.clientX-drag.startClientX;
-  aimAngle=drag.startAngle+Math.sign(d)*(Math.abs(d)*0.0058+d*d*0.000018);
+  if(!canPlay()||phase!=="aim")return;
+  const evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)
+   ?e.getCoalescedEvents():[e];
+  for(const ev of evs){
+   const dx=ev.clientX-drag.lastX,dy=ev.clientY-drag.lastY;
+   drag.lastX=ev.clientX;drag.lastY=ev.clientY;
+   aimAngle=normAngle(aimAngle+(dx+dy*0.55)*AIM_RAD_PER_PX);
+  }
   sendAimThrottled();
  }else if(drag.kind==="place"){
   moveCueTo(toLogical(e.clientX,e.clientY));sendAimThrottled();
@@ -1205,7 +1245,9 @@ cv.addEventListener("pointermove",e=>{
 });
 function endDrag(e){
  if(!drag||drag.id!==e.pointerId)return;
+ const wasAim=drag.kind==="aim";
  drag=null;
+ if(wasAim)sendAimThrottled(true); // amigo recebe o angulo final exato
 }
 cv.addEventListener("pointerup",endDrag);
 cv.addEventListener("pointercancel",endDrag);
@@ -1241,7 +1283,7 @@ function bindFine(id,dir){
   audio();e.preventDefault();
   if(!canPlay()||phase!=="aim")return;
   try{el.setPointerCapture(e.pointerId);}catch(err){}
-  drag={kind:"fine",id:e.pointerId,dir};aimAngle+=dir*0.0035;sendAimThrottled(true);
+  drag={kind:"fine",id:e.pointerId,dir};aimAngle=normAngle(aimAngle+dir*0.004);sendAimThrottled(true);
  });
  const end=e=>{if(drag&&drag.kind==="fine"&&drag.id===e.pointerId)drag=null;};
  el.addEventListener("pointerup",end);
@@ -1389,7 +1431,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v3/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v3-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=12&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=13&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["🎱 Vem jogar sinuca comigo!",
@@ -1666,14 +1708,22 @@ function flushQueue(){
  }
 }
 let lastAimSentState=null;
-function sendAimThrottled(force){
+let aimRetryTimer=null;
+function sendAimThrottled(force,isRetry){
  if(mode!=="online"||!connected)return;
  const now=performance.now();
  const changed=!lastAimSentState||Math.abs(aimAngle-lastAimSentState.angle)>0.004||
    Math.abs(power-lastAimSentState.power)>0.015||phase!==lastAimSentState.phase;
- if(!force&&(!changed||now-lastAimSent<120))return;
+ if(!force&&(!changed||now-lastAimSent<90))return;
  lastAimSent=now;lastAimSentState={angle:aimAngle,power,phase};const c=cue();
  sendMsg({t:"aim",angle:aimAngle,power,phase,spin,cue:{x:c.x,y:c.y}});
+ if(force&&!isRetry){
+  // a rota publica limita mira a 1 envio/300ms e pode derrubar o angulo
+  // final do arrasto: reenvia o estado atual logo depois, pro amigo
+  // parar exatamente onde o dedo parou (nunca trava a mira local)
+  clearTimeout(aimRetryTimer);
+  aimRetryTimer=setTimeout(()=>sendAimThrottled(true,true),340);
+ }
 }
 function onNetMessage(m){
  // a mesma mensagem chega por varias rotas: processa uma vez so
@@ -1711,6 +1761,9 @@ function onNetMessage(m){
   return;
  }
  if(m.t==="aim"){
+  // minha vez: mira local e autoritativa — eco ou toque do amigo nao
+  // sobrescreve, nao puxa de volta, nao trava meu arrasto
+  if(mode==="online"&&myPlayer!==null&&turn===myPlayer)return;
   remoteAim={angle:Number.isFinite(m.angle)?m.angle:aimAngle,
     power:Number.isFinite(m.power)?Math.max(0,Math.min(1,m.power)):0,
     spin:m.spin&&Number.isFinite(m.spin.x)?m.spin:null,at:Date.now()};
@@ -1900,7 +1953,7 @@ document.addEventListener("webkitfullscreenchange",fsSync);
 addEventListener("orientationchange",()=>setTimeout(resize,60));
 fsSync();
 $("btnUpdate").addEventListener("click",()=>{
- const u=new URL(location.href);u.searchParams.set("v","12");
+ const u=new URL(location.href);u.searchParams.set("v","13");
  u.searchParams.delete("sala");
  u.searchParams.set("t",Date.now());location.replace(u.toString());
 });
@@ -2025,7 +2078,7 @@ function frame(now){
   if(!Number.isFinite(aimAngle))aimAngle=0;
   if(!Number.isFinite(power))power=0;
   if(drag&&drag.kind==="fine"&&canPlay()&&phase==="aim"){
-   aimAngle+=drag.dir*0.0016;sendAimThrottled();
+   aimAngle=normAngle(aimAngle+drag.dir*dt*0.32);sendAimThrottled();
   }
   if(strikeAnim){
    strikeAnim.t+=dt/0.11; // ~110ms de avanço do taco
@@ -2067,7 +2120,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:11,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:13,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
