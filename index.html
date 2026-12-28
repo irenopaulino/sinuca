@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Sinuca Online — versão 10</title>
+<title>Sinuca Online — versão 11</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
@@ -63,6 +63,8 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  #hint{bottom:14px}
  #soloCtrls{bottom:74px}
 }
+#btnFs{position:fixed;right:8px;top:142px;z-index:9;min-width:58px;height:52px;padding:0 10px;border-radius:16px;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.62);color:#fff;font-size:13px;font-weight:900;line-height:1.15;touch-action:none;user-select:none;-webkit-user-select:none}
+@media (orientation:landscape){#btnFs{left:8px;right:auto;top:58px}}
 #toast{position:fixed;left:50%;bottom:224px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.78);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center}
 </style>
 </head>
@@ -73,7 +75,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  <div class="panel">
   <h1>🎱 SINUCA</h1>
   <p class="sub">sinuca online, cada um no seu celular</p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 10</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 11</p>
   <button class="btn create" id="btnCreate">👥 CRIAR SALA E CONVIDAR</button>
   <div class="small">você cria a sala e manda o convite no WhatsApp.<br>Teu amigo só toca no link e já entra — sem digitar código, sem instalar nada.</div>
   <button class="btn" id="btnSolo" style="font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
@@ -84,6 +86,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
    <button class="btn alt" id="btnJoin">ENTRAR</button>
   </div>
   <button class="btn ghost" id="btnLocal">2 jogadores no mesmo celular (treino)</button>
+  <button class="btn ghost" id="btnFsMenu">⛶ TELA CHEIA</button>
   <button class="btn ghost" id="btnUpdate">↻ ATUALIZAR VERSÃO</button>
   <p class="status" id="menuStatus"></p>
   <p class="small" id="menuDiag"></p>
@@ -100,7 +103,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <button class="btn whats" id="btnWhats">💬 MANDAR CONVITE NO WHATSAPP</button>
   <button class="btn alt" id="btnCopy">📋 COPIAR LINK</button>
   <div id="waitLink"></div>
-  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 10</p>
+  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 11</p>
   <button class="btn hidden" id="btnRetryWait">TENTAR DE NOVO</button>
   <p class="status" id="waitStatus">esperando ele entrar…</p>
   <p class="small" id="waitDiag"></p>
@@ -114,7 +117,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <p class="sub" style="font-size:19px;font-weight:800">entrando na sala do teu amigo…</p>
   <p class="status" id="joiningStatus">conectando…</p>
   <p class="small" id="joiningDiag"></p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 10</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 11</p>
   <button class="btn ghost" id="btnCancelJoin">cancelar</button>
  </div>
 </div>
@@ -129,10 +132,11 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  </div>
 </div>
 
-<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 10</b></div></div>
+<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 11</b></div></div>
 <div id="powerWrap" class="hidden"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓<br>e solte</div></div>
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL">◀</button><button class="ctl" id="btnFineR">▶</button><button class="ctl small" id="btnSpinCtl">EFEITO</button><button class="ctl" id="btnMuteCtl">🔊</button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart">↻ RECOMEÇAR</button><button class="ctl" data-solo="back">BOLAS DE VOLTA</button><button class="ctl" data-solo="menu">VOLTAR</button></div>
+<button id="btnFs" class="hidden">⛶<br>TELA<br>CHEIA</button>
 <div id="hint" class="hidden">arraste pra mirar · puxe FORÇA ↓ e solte!</div>
 <div id="spinModal" class="hidden"><div id="spinBox"><div style="font-weight:900;font-size:18px">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
@@ -144,9 +148,11 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
 const W=960,H=540;
 const FL=100,FR=860,FT=112,FB=492;            // campo de jogo (dentro das tabelas)
 const R=11.5;                                 // raio da bola
+/* caçapas em proporção real: boca do canto ~1,6x o diâmetro da bola,
+   a do meio um pouco maior (~1,7x). r = raio de captura (centro da bola). */
 const POCKETS=[
- {x:FL-4,y:FT-4,r:21},{x:(FL+FR)/2,y:FT-8,r:19},{x:FR+4,y:FT-4,r:21},
- {x:FL-4,y:FB+4,r:21},{x:(FL+FR)/2,y:FB+8,r:19},{x:FR+4,y:FB+4,r:21}];
+ {x:FL-4,y:FT-4,r:18.5},{x:(FL+FR)/2,y:FT-8,r:19.5},{x:FR+4,y:FT-4,r:18.5},
+ {x:FL-4,y:FB+4,r:18.5},{x:(FL+FR)/2,y:FB+8,r:19.5},{x:FR+4,y:FB+4,r:18.5}];
 const COLORS={1:"#f7c948",2:"#2456c8",3:"#d92b2b",4:"#6b2fa0",5:"#f07818",6:"#178a4c",7:"#8a2b3a",8:"#151515",
  9:"#f7c948",10:"#2456c8",11:"#d92b2b",12:"#6b2fa0",13:"#f07818",14:"#178a4c",15:"#8a2b3a"};
 const FRICTION=105;          // desaceleração do pano px/s²
@@ -831,15 +837,15 @@ function buildTable(){
  for(let i=1;i<4;i++){const y=FT+(FB-FT)*i/4;dia(FL-27,y);dia(FR+27,y);}
  // ---- caçapas: couro, aro, profundidade e rede ----
  for(const p of POCKETS){
-  g.fillStyle="rgba(0,0,0,.5)";g.beginPath();g.arc(p.x+2,p.y+4,p.r+7,0,7);g.fill();
-  const leather=g.createRadialGradient(p.x-p.r*0.4,p.y-p.r*0.5,3,p.x,p.y,p.r+8);
+  g.fillStyle="rgba(0,0,0,.5)";g.beginPath();g.arc(p.x+2,p.y+4,p.r+5,0,7);g.fill();
+  const leather=g.createRadialGradient(p.x-p.r*0.4,p.y-p.r*0.5,3,p.x,p.y,p.r+6);
   leather.addColorStop(0,"#7a4b26");leather.addColorStop(.7,"#4c2c13");leather.addColorStop(1,"#2c1808");
-  g.fillStyle=leather;g.beginPath();g.arc(p.x,p.y,p.r+7,0,7);g.fill();
+  g.fillStyle=leather;g.beginPath();g.arc(p.x,p.y,p.r+5,0,7);g.fill();
   g.strokeStyle="rgba(240,200,140,.5)";g.lineWidth=1.6; // costura do couro
-  g.setLineDash([4,3]);g.beginPath();g.arc(p.x,p.y,p.r+4.5,0,7);g.stroke();g.setLineDash([]);
-  const hole=g.createRadialGradient(p.x,p.y-p.r*0.25,2,p.x,p.y,p.r+1);
+  g.setLineDash([4,3]);g.beginPath();g.arc(p.x,p.y,p.r+3.2,0,7);g.stroke();g.setLineDash([]);
+  const hole=g.createRadialGradient(p.x,p.y-p.r*0.25,2,p.x,p.y,p.r);
   hole.addColorStop(0,"#1a1a1a");hole.addColorStop(.55,"#050505");hole.addColorStop(1,"#000");
-  g.fillStyle=hole;g.beginPath();g.arc(p.x,p.y,p.r+1,0,7);g.fill();
+  g.fillStyle=hole;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill();
   g.save();g.beginPath();g.arc(p.x,p.y,p.r-1,0,7);g.clip(); // rede no fundo
   g.strokeStyle="rgba(210,190,150,.20)";g.lineWidth=1.2;
   for(let k=-3;k<=3;k++){
@@ -850,7 +856,7 @@ function buildTable(){
   g.fillStyle=depth;g.fillRect(p.x-p.r,p.y-p.r,p.r*2,p.r*2);
   g.restore();
   g.strokeStyle="rgba(255,225,175,.35)";g.lineWidth=1.6; // luz no aro
-  g.beginPath();g.arc(p.x,p.y,p.r+6.4,Math.PI*1.05,Math.PI*1.75);g.stroke();
+  g.beginPath();g.arc(p.x,p.y,p.r+4.6,Math.PI*1.05,Math.PI*1.75);g.stroke();
  }
  return c;
 }
@@ -1043,6 +1049,7 @@ function syncDOM(){
  $("powerWrap").classList.toggle("hidden",!inGame);
  $("ctrls").classList.toggle("hidden",!inGame);
  $("soloCtrls").classList.toggle("hidden",mode!=="solo");
+ $("btnFs").classList.toggle("hidden",!inGame||!fsSupported());
  $("hint").classList.toggle("hidden",!(inGame&&shotsTaken<3&&phase==="aim"&&myTurn()));
  $("hint").style.bottom=mode==="solo"?"128px":"76px";
  if(!inGame){lastBannerKey="";return;}
@@ -1372,7 +1379,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v3/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v3-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=10&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=11&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["🎱 Vem jogar sinuca comigo!",
@@ -1855,6 +1862,33 @@ $("btnCreate2").addEventListener("click",createRoom);
 $("btnCancelJoin").addEventListener("click",()=>location.reload());
 $("btnJoin").addEventListener("click",()=>joinRoom($("codeInput").value));
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom($("codeInput").value);});
+/* ---- tela cheia: botão no menu e na partida; sem suporte, some ---- */
+function fsSupported(){return !!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);}
+function fsActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
+function fsSync(){
+ const on=fsActive();
+ $("btnFs").innerHTML=on?"⛶<br>SAIR<br>DA TELA":"⛶<br>TELA<br>CHEIA";
+ $("btnFsMenu").textContent=on?"⛶ SAIR DA TELA CHEIA":"⛶ TELA CHEIA";
+ if(!fsSupported()){$("btnFs").classList.add("hidden");$("btnFsMenu").classList.add("hidden");}
+ resize();
+}
+async function toggleFs(){
+ audio();
+ try{
+  if(fsActive()){await (document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen());}
+  else{
+   const el=document.documentElement;
+   await (el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen());
+  }
+ }catch(err){toast("tela cheia não liberada neste navegador");}
+ fsSync();
+}
+$("btnFs").addEventListener("click",toggleFs);
+$("btnFsMenu").addEventListener("click",toggleFs);
+document.addEventListener("fullscreenchange",fsSync);
+document.addEventListener("webkitfullscreenchange",fsSync);
+addEventListener("orientationchange",()=>setTimeout(resize,60));
+fsSync();
 $("btnUpdate").addEventListener("click",()=>{
  const u=new URL(location.href);u.searchParams.set("v","10");
  u.searchParams.delete("sala");
@@ -1914,6 +1948,16 @@ function runPhysicsTests(){
  onlyBalls([{n:1,x:FL+130,y:FT+22,vx:-1400,vy:-30}]);
  simSeconds(0.35);
  out.push("quina: bola a ~1400px/s raspando a boca caiu="+(balls[0].active?"NAO (bateu e saiu)":"SIM"));
+ // meia-boca em velocidade baixa: trajetória deslocada ~0,45 do raio de captura
+ onlyBalls([{n:1,x:FL+72,y:FT+64,vx:-170,vy:-170}]);
+ simSeconds(1.2);
+ out.push("meia-boca lenta: caiu="+(balls[0].active?"NAO":"SIM"));
+ // caçapa do meio, bem direcionada em velocidade normal
+ onlyBalls([{n:1,x:(FL+FR)/2,y:FT+110,vx:0,vy:-420}]);
+ simSeconds(0.6);
+ out.push("meio: bola a 420px/s caiu="+(balls[0].active?"NAO":"SIM"));
+ out.push("raios cacapa: canto="+POCKETS[0].r+" meio="+POCKETS[1].r+
+  " (boca canto="+(2*POCKETS[0].r/(2*R)).toFixed(2)+"x, meio="+(2*POCKETS[1].r/(2*R)).toFixed(2)+"x o diametro da bola)");
  // 6 efeito baixo puxa pra trás / alto segue
  onlyBalls([{n:0,x:350,y:302},{n:1,x:470,y:302}]);
  phase="aim";turn=0;groups=[null,null];
@@ -2013,7 +2057,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:10,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:11,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
