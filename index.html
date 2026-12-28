@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Sinuca Online (provisório)</title>
+<title>Sinuca no Cavalo (provisório)</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
@@ -55,7 +55,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  #hint{bottom:14px}
  #soloCtrls{bottom:74px}
 }
-#toast{position:fixed;left:50%;top:126px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.78);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.78);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center}
 </style>
 </head>
 <body>
@@ -63,8 +63,8 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
 
 <div id="menu" class="overlay">
  <div class="panel">
-  <h1>🎱 SINUCA</h1>
-  <p class="sub">online, cada um no seu celular — convite pelo WhatsApp</p>
+  <h1>🐢 SINUCA NO CAVALO 🐴</h1>
+  <p class="sub">a tartaruga dá a cabeçada, a mesa é um cavalo — online, cada um no seu celular</p>
   <button class="btn" id="btnSolo" style="background:#f5c542;color:#231a05;font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
   <div class="small">treino livre, sem adversário — só testar a mesa e a física</div>
   <button class="btn" id="btnCreate">CRIAR SALA</button>
@@ -78,7 +78,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <p class="status" id="menuStatus"></p>
   <p class="small" id="menuDiag"></p>
   <button class="btn alt hidden" id="btnRetryJoin">TENTAR DE NOVO</button>
-  <p class="small">arraste ← → pra girar a mira (direita gira pra direita) · puxe a força à direita e solte pra tacar</p>
+  <p class="small">arraste ← → pra girar a mira · puxe a FORÇA e solte: a tartaruga recua, encolhe e dá a cabeçada</p>
  </div>
 </div>
 
@@ -110,8 +110,8 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
 <div id="powerWrap" class="hidden"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓<br>e solte</div></div>
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL">◀</button><button class="ctl" id="btnFineR">▶</button><button class="ctl small" id="btnSpinCtl">EFEITO</button><button class="ctl" id="btnMuteCtl">🔊</button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart">↻ RECOMEÇAR</button><button class="ctl" data-solo="back">BOLAS DE VOLTA</button><button class="ctl" data-solo="menu">VOLTAR</button></div>
-<div id="hint" class="hidden">arraste pra mirar · puxe FORÇA ↓ e solte</div>
-<div id="spinModal" class="hidden"><div id="spinBox"><div style="font-weight:900;font-size:18px">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
+<div id="hint" class="hidden">arraste pra mirar · puxe FORÇA ↓ e solte!</div>
+<div id="spinModal" class="hidden"><div id="spinBox"><div style="font-weight:900;font-size:18px">onde a tartaruga bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
 <div id="toast" class="hidden"></div>
 
@@ -144,7 +144,7 @@ function resize(){
  // a mesa gira em retrato, mas identidade/controles NUNCA giram
  const top=view.portrait?136:58,bottom=view.portrait?72:6;
  const availH=Math.max(200,view.h-top-bottom);
- view.scale=view.portrait?Math.min(view.w/H,availH/W):Math.min(view.w/W,availH/H);
+ view.scale=(view.portrait?Math.min(view.w/H,availH/W):Math.min(view.w/W,availH/H))*0.94;
  view.cx=view.w/2;view.cy=top+availH/2;
 }
 addEventListener("resize",resize);resize();
@@ -211,7 +211,7 @@ function rack(){
  const ax=FR-210,ay=(FT+FB)/2,dx=R*1.74,dy=R*2.02;let i=0;
  for(let col=0;col<5;col++)for(let row=0;row<=col;row++){
   const n=order[i++],bx=ax+col*dx,by=ay+(row-col/2)*dy;
-  balls.push({n,x:bx,y:by,vx:0,vy:0,active:true,q:ballQ(n)});rackPos[n]={x:bx,y:by};
+  balls.push({n,x:bx,y:by,vx:0,vy:0,active:true,q:ballQ(n),rot:n*0.73,av:0});rackPos[n]={x:bx,y:by};
  }
 }
 function cue(){return balls[0];}
@@ -338,9 +338,14 @@ const sfx={
  cue:p=>{noiseHit(0.045,0.16+0.5*p,"bandpass",2500+900*p,1.1);
          toneHit(1750,900,0.055,0.10+0.22*p);},
  // bola com bola: clack fenólico — fraca é toque, forte é estalo
- ball:v=>{const i=Math.min(1,v/1150),vol=0.035+0.55*Math.pow(i,1.25);
-          noiseHit(0.035+0.03*i,vol,"bandpass",1900+2400*i,2.2);
-          toneHit(2900+900*i,1500,0.04,vol*0.45);},
+ ball:(v,sh)=>{const i=Math.min(1,v/1150),vol=0.035+0.55*Math.pow(i,1.25);
+          if(sh==="square"){noiseHit(0.07,vol,"lowpass",700,0.8);toneHit(320,140,0.08,vol*0.7);}
+          else if(sh==="x"){noiseHit(0.09,vol*0.8,"bandpass",3400,6);toneHit(4200,2600,0.09,vol*0.35);}
+          else if(sh==="tri"){noiseHit(0.04,vol,"bandpass",2600+1800*i,3);toneHit(3600,1900,0.045,vol*0.5);}
+          else{noiseHit(0.035+0.03*i,vol,"bandpass",1900+2400*i,2.2);
+               toneHit(2900+900*i,1500,0.04,vol*0.45);}},
+ neigh:()=>{toneHit(880,1320,0.16,0.10,0,"sawtooth");toneHit(1320,740,0.28,0.09,0.13,"sawtooth");
+            toneHit(1170,660,0.22,0.05,0.16,"square");},
  // tabela: baque surdo de borracha + madeira
  rail:v=>{const i=Math.min(1,v/900);
           noiseHit(0.09,0.05+0.30*i,"lowpass",520,0.7);
@@ -373,6 +378,15 @@ function updateRolling(){
 }
 
 /* ============ FÍSICA ============ */
+// formatos: lisas=triangulo, listradas=quadrado, 8=X, branca=redonda
+function shapeOf(n){return n===0?"circle":n===8?"x":n<8?"tri":"square";}
+function shapeProps(n){
+ const sh=shapeOf(n);
+ if(sh==="tri")return{friction:158,rail:0.68,rest:0.92,tang:0.86,spin:0.55,sides:3};
+ if(sh==="square")return{friction:128,rail:0.60,rest:0.87,tang:0.80,spin:0.45,sides:4};
+ if(sh==="x")return{friction:76,rail:0.89,rest:0.97,tang:0.96,spin:1.25,sides:4};
+ return{friction:FRICTION,rail:REST_RAIL,rest:REST_BALL,tang:0.92,spin:1,sides:0};
+}
 let cueSpin={x:0,y:0},cueSpinDir={x:1,y:0},spinApplied=false;
 function shoot(angle,pw,sp,cuePos){
  const c=cue();
@@ -386,7 +400,7 @@ function shoot(angle,pw,sp,cuePos){
  shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:turn,
    clearedBefore:groups[turn]?remaining(turn).length===0:false};
  phase="rolling";power=0;remoteAim=null;
- sfx.cue(pw);
+ sfx.cue(pw);if(pw>0.88)sfx.neigh();
 }
 function allStopped(){return balls.every(b=>!b.active||(b.vx===0&&b.vy===0));}
 
@@ -405,13 +419,20 @@ function substep(h){
     const px=-b.vy/sp,py=b.vx/sp,k=cueSpin.x*55*h;
     b.vx+=px*k;b.vy+=py*k;
    }
-   // atrito do pano: desaceleração constante
-   const ns=Math.max(0,sp-FRICTION*h-sp*0.06*h);
-   if(ns<STOP_V&&sp<STOP_V+ FRICTION*h){b.vx=0;b.vy=0;}
+   // atrito por formato: triangulo freia rapido, quadrado para curto, X desliza
+   const pr=shapeProps(b.n);
+   const ns=Math.max(0,sp-pr.friction*h-sp*0.06*h);
+   if(ns<STOP_V&&sp<STOP_V+pr.friction*h){b.vx=0;b.vy=0;}
    else{b.vx*=ns/sp;b.vy*=ns/sp;}
    b.x+=b.vx*h;b.y+=b.vy*h;
    rollBall(b,h); // marcação gira junto com o rolamento
+   // peca tomba/gira conforme anda; X gira que nem estrela ninja
+   if(b.rot===undefined){b.rot=b.n*0.73;b.av=0;}
+   const dirSpin=(b.vx+b.vy)>=0?1:-1;
+   b.av+=(dirSpin*sp/R*pr.spin-b.av)*Math.min(1,h*7);
+   b.rot+=b.av*h;
   }
+  if(sp===0&&b.av){b.rot=(b.rot||0)+b.av*h;b.av*=Math.exp(-4.5*h);if(Math.abs(b.av)<0.05)b.av=0;}
   // caçapas (boca real: rápida demais na quina não cai)
   for(const p of POCKETS){
    const d=Math.hypot(b.x-p.x,b.y-p.y),v=Math.hypot(b.vx,b.vy);
@@ -448,10 +469,22 @@ function substep(h){
   a.x-=nx*overlap;a.y-=ny*overlap;b.x+=nx*overlap;b.y+=ny*overlap;
   const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;
   if(vn>=0)continue;
-  const imp=-(1+REST_BALL)/2*vn;
-  a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;
+  const pa=shapeProps(a.n),pb=shapeProps(b.n);
+  const rest=(pa.rest+pb.rest)/2;
+  // desvio deterministico: ponta do triangulo/X na orientacao atual empurra de lado
+  const defl=(Math.sin((a.rot||0)*Math.max(1,pa.sides))*0.05*(pa.sides?1:0)
+             +Math.sin((b.rot||0)*Math.max(1,pb.sides))*0.05*(pb.sides?1:0));
+  const cd=Math.cos(defl),sd=Math.sin(defl);
+  const inx=nx*cd-ny*sd,iny=nx*sd+ny*cd;
+  const imp=-(1+rest)/2*vn;
+  a.vx-=imp*inx;a.vy-=imp*iny;b.vx+=imp*inx;b.vy+=imp*iny;
+  // impacto fora do centro gera giro nas pecas
+  const vt=rvx*(-ny)+rvy*nx;
+  if(a.rot===undefined)a.rot=a.n*0.73;if(b.rot===undefined)b.rot=b.n*0.73;
+  a.av=(a.av||0)-vt*0.0038*(pa.sides?1.4:0.5);
+  b.av=(b.av||0)+vt*0.0038*(pb.sides?1.4:0.5);
   const impact=Math.abs(vn);
-  if(impact>25)sfx.ball(impact);
+  if(impact>25)sfx.ball(impact,shapeOf(b.n!=="circle"?b.n:a.n));
   if(shotInfo&&phase==="rolling"){
    if(a.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=b.n;
    if(b.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=a.n;
@@ -468,19 +501,23 @@ function substep(h){
 }
 function railBounce(b,axis,dir){
  const vBefore=axis==="x"?Math.abs(b.vx):Math.abs(b.vy);
+ const pr=shapeProps(b.n);
+ // ponta na tabela desvia a saida (deterministico pela orientacao)
+ const kick=pr.sides?Math.sin((b.rot||0)*pr.sides)*vBefore*0.10:0;
  if(axis==="x"){
-  b.vx=Math.abs(b.vx)*REST_RAIL*dir;
-  b.vy*=0.92;
+  b.vx=Math.abs(b.vx)*pr.rail*dir;
+  b.vy=b.vy*pr.tang+kick;
   if(b.n===0)b.vy+=cueSpin.x*140*dir;      // efeito lateral muda a saída
  }else{
-  b.vy=Math.abs(b.vy)*REST_RAIL*dir;
-  b.vx*=0.92;
+  b.vy=Math.abs(b.vy)*pr.rail*dir;
+  b.vx=b.vx*pr.tang+kick;
   if(b.n===0)b.vx+=-cueSpin.x*140*dir;
  }
+ b.av=(b.av||0)+(axis==="x"?b.vy:b.vx)*0.0022*(pr.sides?1.5:0.5);
  if(vBefore>60)sfx.rail(vBefore);
 }
 function pocketBall(b){
- b.active=false;b.vx=0;b.vy=0;sfx.pocket();
+ b.active=false;b.vx=0;b.vy=0;b.av=0;sfx.pocket();if(b.n===8)sfx.neigh();
  if(shotInfo&&phase==="rolling"){
   if(b.n===0)shotInfo.scratch=true;else shotInfo.pocketed.push(b.n);
  }
@@ -567,59 +604,100 @@ function afterResolve(){
  if(mode==="online"&&isHost)sendMsg({t:"snapshot",snap:snapshot()});
 }
 function snapshot(){
- return{balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,active:b.active})),
-  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message};
+ return{balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,active:b.active,rot:b.rot||0})),
+  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message,aimAngle};
 }
 function applySnapshot(s){
  for(const sb of s.balls){const b=balls.find(x=>x.n===sb.n);
-  if(b){b.x=sb.x;b.y=sb.y;b.active=sb.active;b.vx=0;b.vy=0;}}
+  if(b){b.x=sb.x;b.y=sb.y;b.active=sb.active;b.vx=0;b.vy=0;if(sb.rot!==undefined)b.rot=sb.rot;b.av=0;}}
  turn=s.turn;groups=s.groups;winner=s.winner;breaker=s.breaker;message=s.message;
- phase=s.phase;placing=phase==="ballInHand";spin={x:0,y:0};remoteAim=null;
+ phase=s.phase;placing=phase==="ballInHand";spin={x:0,y:0};
+ if(s.aimAngle!==undefined){aimAngle=s.aimAngle;remoteAim={angle:s.aimAngle};}
  $("placeBtn").classList.toggle("hidden",!(placing&&myTurn()));
  if(phase==="over")showOver();else $("over").classList.add("hidden");
 }
 /* ============ desenho ============ */
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+
+function shapePath(x,y,r,shape,rot){
+ ctx.beginPath();
+ if(shape==="tri"){
+  for(let i=0;i<3;i++){const a=rot-Math.PI/2+i*2*Math.PI/3;
+   const px=x+Math.cos(a)*r*1.28,py=y+Math.sin(a)*r*1.28;
+   i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
+  ctx.closePath();
+ }else if(shape==="square"){
+  for(let i=0;i<4;i++){const a=rot+Math.PI/4+i*Math.PI/2;
+   const px=x+Math.cos(a)*r*1.18,py=y+Math.sin(a)*r*1.18;
+   i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
+  ctx.closePath();
+ }
+}
 function drawBall(x,y,n,r,ball){
  r=r||R;
  const q=ball?(ball.q||ballQ(n)):ballQ(n===0?0:n);
- // sombra fixa no chão (não gira com a bola)
+ const shape=shapeOf(n);
+ const rot=ball&&ball.rot!==undefined?ball.rot:n*0.73;
+ // sombra fixa no chao
  ctx.fillStyle="rgba(0,0,0,.35)";
- ctx.beginPath();ctx.ellipse(x+3,y+4,r*0.95,r*0.8,0,0,7);ctx.fill();
- // corpo base
- if(n===0){
+ ctx.beginPath();ctx.ellipse(x+3,y+4,r*1.02,r*0.82,0,0,7);ctx.fill();
+ if(shape==="circle"){ // branca redonda: a tartaruga da cabecada nela
   const g=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);
   g.addColorStop(0,"#ffffff");g.addColorStop(1,"#cfd4d1");
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
- }else if(n>8){ // listrada: base branca, faixa gira com a bola
-  ctx.fillStyle="#f4f1e8";ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
-  drawStripe(x,y,r,q,COLORS[n]);
- }else{
-  const g=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);
-  g.addColorStop(0,shade(COLORS[n],55));g.addColorStop(1,shade(COLORS[n],-35));
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
- }
- // marcações que giram: discos do número nos dois polos (+Z e -Z locais)
- if(n>0){drawNumberDisc(x,y,r,q,1,n);drawNumberDisc(x,y,r,q,-1,n);}
- else{ // branca: pontinhos vermelhos pra enxergar o giro
   for(const v of [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]){
    const d=qRot(q,v);if(d[2]<=0.05)continue;
-   const px=x+d[0]*r,py=y-d[1]*r,rr2=r*0.16*Math.max(0.25,d[2]);
    ctx.fillStyle="rgba(200,40,40,.85)";
-   ctx.beginPath();ctx.ellipse(px,py,rr2,rr2,0,0,7);ctx.fill();
+   ctx.beginPath();ctx.ellipse(x+d[0]*r,y-d[1]*r,r*0.16*Math.max(0.25,d[2]),r*0.16*Math.max(0.25,d[2]),0,0,7);ctx.fill();
   }
+  const sh=ctx.createRadialGradient(x-r*0.4,y-r*0.45,r*0.2,x,y,r*1.05);
+  sh.addColorStop(0,"rgba(255,255,255,.14)");sh.addColorStop(.55,"rgba(0,0,0,0)");
+  sh.addColorStop(1,"rgba(0,0,0,.34)");
+  ctx.fillStyle=sh;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.arc(x,y,r-0.5,0,7);ctx.stroke();
+  ctx.fillStyle="rgba(255,255,255,.85)";
+  ctx.beginPath();ctx.ellipse(x-r*0.38,y-r*0.45,r*0.2,r*0.13,-0.7,0,7);ctx.fill();
+  return;
  }
- // sombreamento esférico fixo por cima das marcações (luz não gira)
- const sh=ctx.createRadialGradient(x-r*0.4,y-r*0.45,r*0.2,x,y,r*1.05);
- sh.addColorStop(0,"rgba(255,255,255,.14)");
- sh.addColorStop(.55,"rgba(0,0,0,0)");
- sh.addColorStop(1,"rgba(0,0,0,.34)");
- ctx.fillStyle=sh;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
- ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1;
- ctx.beginPath();ctx.arc(x,y,r-0.5,0,7);ctx.stroke();
- // brilho especular fixo
- ctx.fillStyle="rgba(255,255,255,.8)";
- ctx.beginPath();ctx.ellipse(x-r*0.38,y-r*0.45,r*0.2,r*0.13,-0.7,0,7);ctx.fill();
+ if(shape==="x"){ // bola 8: X preto grande
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+  ctx.fillStyle="#151515";ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2;
+  for(const a of [Math.PI/4,-Math.PI/4]){
+   ctx.save();ctx.rotate(a);
+   ctx.beginPath();ctx.roundRect(-r*1.3,-r*0.36,r*2.6,r*0.72,r*0.3);ctx.fill();ctx.stroke();
+   ctx.restore();
+  }
+  ctx.restore();
+ }else if(shape==="tri"){ // lisas: triangulos coloridos
+  const g=ctx.createRadialGradient(x-r*0.4,y-r*0.5,r*0.2,x,y,r*1.35);
+  g.addColorStop(0,shade(COLORS[n],60));g.addColorStop(1,shade(COLORS[n],-40));
+  shapePath(x,y,r,shape,rot);ctx.fillStyle=g;ctx.fill();
+  ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1.2;
+  shapePath(x,y,r*0.82,shape,rot);ctx.stroke();
+ }else{ // listradas: quadrados com faixa colorida
+  shapePath(x,y,r,shape,rot);ctx.fillStyle="#f4f1e8";ctx.fill();
+  ctx.save();shapePath(x,y,r,shape,rot);ctx.clip();
+  ctx.translate(x,y);ctx.rotate(rot);
+  const g=ctx.createLinearGradient(0,-r,0,r);
+  g.addColorStop(0,shade(COLORS[n],45));g.addColorStop(1,shade(COLORS[n],-35));
+  ctx.fillStyle=g;ctx.fillRect(-r*1.3,-r*0.52,r*2.6,r*1.04);
+  ctx.restore();
+  shapePath(x,y,r,shape,rot);
+  ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=2;ctx.stroke();
+ }
+ // numero no centro, legivel, girando junto com a peca
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+ ctx.fillStyle="#f8f6ee";ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1.2;
+ ctx.beginPath();ctx.arc(0,0,r*0.56,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#1a1a1a";ctx.font="900 "+Math.round(r*0.78)+"px system-ui";
+ ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(n,0,1);
+ ctx.restore();
+ // brilho fixo
+ ctx.fillStyle="rgba(255,255,255,.55)";
+ ctx.beginPath();ctx.ellipse(x-r*0.42,y-r*0.5,r*0.22,r*0.12,-0.7,0,7);ctx.fill();
 }
 function drawStripe(x,y,r,q,color){
  // faixa = região da esfera com |Y local| < 0.58, projetada na face visível
@@ -679,6 +757,29 @@ function buildTable(){
  let seed=1234567;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
  const rrect=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);
   g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();};
+ // ===== CAVALO: corpo e pernas por baixo da manta =====
+ const fur=g.createLinearGradient(0,40,0,540);
+ fur.addColorStop(0,"#9a6535");fur.addColorStop(.5,"#7d4e24");fur.addColorStop(1,"#5f3a17");
+ // pernas (cima e baixo do corpo, cascos escuros)
+ for(const [lx,ly,flip] of [[205,0,1],[700,0,1],[205,540,-1],[700,540,-1]]){
+  g.fillStyle=fur;g.strokeStyle="rgba(40,22,6,.7)";g.lineWidth=3;
+  g.beginPath();g.roundRect(lx-27,flip>0?-6:ly-86,54,92,24);g.fill();g.stroke();
+  g.fillStyle="#2b1c10"; // casco
+  g.beginPath();g.roundRect(lx-29,flip>0?52:ly-76,58,34,12);g.fill();
+  g.fillStyle="rgba(255,235,200,.35)";
+  g.beginPath();g.roundRect(lx-29,flip>0?52:ly-76,58,9,5);g.fill();
+ }
+ // corpo: lombo marrom ao redor da manta
+ g.fillStyle=fur;g.strokeStyle="rgba(40,22,6,.75)";g.lineWidth=4;
+ g.beginPath();g.ellipse(456,302,452,252,0,0,7);g.fill();g.stroke();
+ // pelagem: riscos seguindo o corpo
+ for(let i=0;i<260;i++){
+  const x=30+rnd()*900,y=60+rnd()*460;
+  g.strokeStyle=rnd()<0.5?"rgba(60,36,12,"+(0.08+rnd()*0.16)+")"
+                         :"rgba(230,180,120,"+(0.06+rnd()*0.12)+")";
+  g.lineWidth=1+rnd()*1.6;g.beginPath();
+  g.moveTo(x,y);g.quadraticCurveTo(x+16,y+3,x+34+rnd()*22,y+7);g.stroke();
+ }
  // sombra da mesa no chão
  g.save();g.shadowColor="rgba(0,0,0,.55)";g.shadowBlur=26;g.shadowOffsetY=12;
  g.fillStyle="#2a1607";rrect(34,70,844,466,28);g.fill();g.restore();
@@ -725,7 +826,7 @@ function buildTable(){
  g.strokeStyle="rgba(255,220,160,.28)";g.lineWidth=1.4;rrect(42,78,828,450,23);g.stroke();
  // ---- pano: feltro com tecido fino, variação de tom e vinheta ----
  const felt=g.createRadialGradient(456,296,70,456,302,580);
- felt.addColorStop(0,"#219653");felt.addColorStop(.62,"#177a41");felt.addColorStop(1,"#0d5a2e");
+ felt.addColorStop(0,"#1f9d7a");felt.addColorStop(.62,"#14755c");felt.addColorStop(1,"#0b4f3d");
  g.fillStyle=felt;g.fillRect(FL-16,FT-16,FR-FL+32,FB-FT+32);
  g.save();g.beginPath();g.rect(FL-16,FT-16,FR-FL+32,FB-FT+32);g.clip();
  // trama do tecido (linhas finas nos dois sentidos)
@@ -822,7 +923,106 @@ function buildTable(){
 function drawTable(){
  if(!tableCache)tableCache=buildTable();
  ctx.drawImage(tableCache,0,0);
+ drawHorse();
 }
+
+function drawHorse(){
+ const t=performance.now()/1000;
+ // borda bordada da manta (vermelho/dourado) dentro do campo
+ ctx.save();
+ ctx.strokeStyle="#b03030";ctx.lineWidth=7;
+ ctx.strokeRect(FL+5,FT+5,FR-FL-10,FB-FT-10);
+ ctx.strokeStyle="#f5c542";ctx.lineWidth=2.4;ctx.setLineDash([10,8]);
+ ctx.strokeRect(FL+12,FT+12,FR-FL-24,FB-FT-24);ctx.setLineDash([]);
+ // medalhao central da manta, discreto
+ ctx.strokeStyle="rgba(245,197,66,.20)";ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(456,302,86,0,7);ctx.stroke();
+ ctx.beginPath();ctx.arc(456,302,64,0,7);ctx.stroke();
+ // respiracao sutil do lombo
+ const br=0.03+0.02*Math.sin(t*1.6);
+ const bg=ctx.createRadialGradient(456,302,60,456,302,430);
+ bg.addColorStop(0,"rgba(255,240,210,"+br+")");bg.addColorStop(1,"rgba(255,240,210,0)");
+ ctx.fillStyle=bg;ctx.fillRect(FL,FT,FR-FL,FB-FT);
+ ctx.restore();
+ // ---- rabo balancando (ponta direita) ----
+ ctx.save();ctx.lineCap="round";
+ for(let i=0;i<7;i++){
+  const sway=Math.sin(t*2.1+i*0.55)*17;
+  ctx.strokeStyle=i%2?"rgba(43,26,12,.92)":"rgba(74,47,22,.92)";
+  ctx.lineWidth=11-i*0.9;ctx.beginPath();
+  ctx.moveTo(884,282+i*7);
+  ctx.bezierCurveTo(936,300+i*6,946+sway,372+i*9,922+sway*1.5,452+i*10);
+  ctx.stroke();
+ }
+ ctx.restore();
+ // ---- pescoco + cabeca (ponta esquerda) ----
+ ctx.save();
+ const fur=ctx.createLinearGradient(0,190,0,420);
+ fur.addColorStop(0,"#a06a38");fur.addColorStop(.6,"#7d4e24");fur.addColorStop(1,"#5f3a17");
+ // pescoco grosso saindo de tras da manta
+ ctx.fillStyle=fur;ctx.strokeStyle="rgba(40,22,6,.8)";ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.moveTo(196,206);ctx.quadraticCurveTo(96,214,58,262);
+ ctx.quadraticCurveTo(34,302,58,344);ctx.quadraticCurveTo(96,392,196,400);
+ ctx.closePath();ctx.fill();ctx.stroke();
+ // crina escura ao longo do pescoco, ondulando
+ ctx.lineCap="round";
+ for(let i=0;i<9;i++){
+  const yy=212+i*21,sw=Math.sin(t*2.4+i)*5;
+  ctx.strokeStyle=i%2?"rgba(43,26,12,.95)":"rgba(84,54,26,.95)";
+  ctx.lineWidth=9;ctx.beginPath();
+  ctx.moveTo(172-i*3,yy);
+  ctx.quadraticCurveTo(138,yy+14+sw,122+sw,yy+40);
+  ctx.stroke();
+ }
+ // cabeca de perfil apontando pra esquerda
+ ctx.translate(70,238);ctx.rotate(-0.10+Math.sin(t*0.9)*0.02);
+ const hg=ctx.createLinearGradient(0,-52,0,52);
+ hg.addColorStop(0,"#aa723d");hg.addColorStop(.6,"#855628");hg.addColorStop(1,"#65401a");
+ ctx.fillStyle=hg;ctx.strokeStyle="rgba(40,22,6,.85)";ctx.lineWidth=4;
+ ctx.beginPath();ctx.ellipse(0,0,84,47,0,0,7);ctx.fill();ctx.stroke();
+ // focinho claro
+ ctx.fillStyle="#c99a63";ctx.strokeStyle="rgba(40,22,6,.6)";ctx.lineWidth=3;
+ ctx.beginPath();ctx.ellipse(-66,12,34,30,0,0,7);ctx.fill();ctx.stroke();
+ // narinas
+ ctx.fillStyle="#3a2410";
+ for(const ny of [2,22]){ctx.beginPath();ctx.ellipse(-86,ny,7,5,-0.5,0,7);ctx.fill();}
+ // boca sorrindo
+ ctx.strokeStyle="rgba(40,22,6,.8)";ctx.lineWidth=3.4;
+ ctx.beginPath();ctx.arc(-66,20,17,0.25*Math.PI,0.8*Math.PI);ctx.stroke();
+ // cabresto vermelho com argola dourada
+ ctx.strokeStyle="#b03030";ctx.lineWidth=9;
+ ctx.beginPath();ctx.moveTo(-52,-34);ctx.quadraticCurveTo(-38,0,-52,38);ctx.stroke();
+ ctx.strokeStyle="#f5c542";ctx.lineWidth=4;
+ ctx.beginPath();ctx.arc(-44,34,9,0,7);ctx.stroke();
+ // olho grande com cilios, piscando
+ const blink=(t%3.7)<0.12?0.12:1;
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(26,-17,13,11*blink,0,0,7);ctx.fill();
+ if(blink>0.5){
+  ctx.fillStyle="#241305";ctx.beginPath();ctx.arc(22,-17,6.4,0,7);ctx.fill();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(20,-19.5,2.2,0,7);ctx.fill();
+ }
+ ctx.strokeStyle="rgba(40,22,6,.9)";ctx.lineWidth=3.4;
+ ctx.beginPath();ctx.moveTo(12,-27);ctx.quadraticCurveTo(26,-33,40,-26);ctx.stroke();
+ // orelhas mexendo
+ for(const [ex,ph] of [[40,0],[64,1.7]]){
+  const flick=Math.max(0,Math.sin(t*1.3+ph))*0.22;
+  ctx.save();ctx.translate(ex,-38);ctx.rotate(-0.25-flick);
+  ctx.fillStyle="#855628";ctx.strokeStyle="rgba(40,22,6,.85)";ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.moveTo(-13,8);ctx.quadraticCurveTo(-6,-44,8,-52);
+  ctx.quadraticCurveTo(17,-20,13,8);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#d9a0a0";
+  ctx.beginPath();ctx.moveTo(-4,2);ctx.quadraticCurveTo(0,-24,6,-29);
+  ctx.quadraticCurveTo(9,-12,6,2);ctx.closePath();ctx.fill();
+  ctx.restore();
+ }
+ // topete de crina entre as orelhas
+ ctx.strokeStyle="rgba(43,26,12,.95)";ctx.lineWidth=11;ctx.lineCap="round";
+ for(let i=0;i<4;i++){ctx.beginPath();
+  ctx.moveTo(38+i*11,-40);ctx.quadraticCurveTo(30+i*11,-16,38+i*10,2);ctx.stroke();}
+ ctx.restore();
+}
+
 
 function aimGuide(angle){
  const c=cue(),dx=Math.cos(angle),dy=Math.sin(angle);
@@ -850,8 +1050,8 @@ function drawAim(angle,ghost){
  const g=aimGuide(angle);
  const gx=c.x+g.dx*g.t,gy=c.y+g.dy*g.t;
  ctx.save();
- ctx.strokeStyle=ghost?"rgba(255,255,255,.35)":"rgba(255,255,255,.85)";
- ctx.lineWidth=2;ctx.setLineDash([7,7]);
+ ctx.strokeStyle=ghost?"rgba(255,255,255,.65)":"rgba(255,255,255,.95)";
+ ctx.lineWidth=3.5;ctx.setLineDash([8,7]);
  ctx.beginPath();ctx.moveTo(c.x+g.dx*(R+3),c.y+g.dy*(R+3));ctx.lineTo(gx,gy);ctx.stroke();
  ctx.setLineDash([]);
  if(g.ball){
@@ -869,115 +1069,106 @@ function drawAim(angle,ghost){
    ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=2;
    ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+cx2*44*cl,gy+cy2*44*cl);ctx.stroke();}
  }
- // taco completo atrás da branca, alinhado com a mira
- let gap=R+12+power*82; // recua conforme puxa a força
+ // tartaruga atras da branca: recua puxando a forca, cabecada ao soltar
+ let gap=R+16+power*88;
  if(strikeAnim&&!ghost){
   const t=Math.min(1,strikeAnim.t);
-  gap=(R+12+strikeAnim.power*82)*(1-t*t)+(R-1)*t*t; // avanço rápido até encostar
+  gap=(R+16+strikeAnim.power*88)*(1-t*t)+(R-2)*t*t; // avanca rapido ate encostar
  }
- drawCueStick(c.x,c.y,g.dx,g.dy,gap,ghost);
+ drawTurtle(c.x,c.y,g.dx,g.dy,gap,ghost);
  ctx.restore();
 }
-function drawCueStick(cx,cy,dx,dy,gap,ghost){
- // taco profissional completo. Comprimento em proporção real: taco de
- // ~1,45m numa mesa de ~2,5m = 58% do comprimento do campo (760px -> 441px)
- const CUE_LEN=(FR-FL)*0.58;
- const tipX=cx-dx*gap,tipY=cy-dy*gap;
- let avail=1e9;
- if(dx>0.01)avail=Math.min(avail,tipX/dx);
- if(dx<-0.01)avail=Math.min(avail,(W-tipX)/(-dx));
- if(dy>0.01)avail=Math.min(avail,tipY/dy);
- if(dy<-0.01)avail=Math.min(avail,(H-tipY)/(-dy));
- // perto da tabela encurta por perspectiva e eleva, mas aparece INTEIRO
- const len=Math.min(CUE_LEN,Math.max(105,avail-22)); // butt nunca cortado na borda
- const lift=Math.max(0,Math.min(30,(CUE_LEN-len)*0.14));
- const px=-dy,py=dx;
- const buttX=tipX-dx*len+px*lift*0.35,buttY=tipY-dy*len-py*lift*0.35-lift*0.55;
- const P=t=>({x:tipX+(buttX-tipX)*t,y:tipY+(buttY-tipY)*t});
- const halfW=t=>2.9+5.0*t; // ponteira fina -> butt grosso, taper realista
- function segPath(t0,t1){
-  const a=P(t0),b=P(t1),wa=halfW(t0),wb=halfW(t1);
-  ctx.beginPath();
-  ctx.moveTo(a.x+px*wa,a.y+py*wa);ctx.lineTo(b.x+px*wb,b.y+py*wb);
-  ctx.lineTo(b.x-px*wb,b.y-py*wb);ctx.lineTo(a.x-px*wa,a.y-py*wa);
-  ctx.closePath();
- }
- function seg(t0,t1,fill){ctx.fillStyle=fill;segPath(t0,t1);ctx.fill();}
+
+function drawTurtle(cx,cy,dx,dy,gap,ghost){
+ // TARTARUGA VERDE COM ESPINHOS: ela da a cabecada na branca.
+ // gap = distancia da testa dela ate o centro da branca.
+ const t=performance.now()/1000;
+ const pw=ghost?0:power;
+ const player=ghost?(mode==="online"?1-(myPlayer===null?0:myPlayer):1-turn)
+                   :(mode==="local"?turn:(myPlayer===null?0:myPlayer));
+ const shellA=player===1?"#2e7fc2":"#3fae4a";   // J1 verde, J2 azulada
+ const shellB=player===1?"#1c5a8f":"#237a33";
+ const shellC=player===1?"#7cc3ee":"#8fe08a";
+ const skin=player===1?"#7fb8a8":"#79c25e";
+ // centro do corpo atras da branca, preso dentro da tela
+ let bx=cx-dx*(gap+104),by=cy-dy*(gap+104);
+ bx=Math.max(62,Math.min(W-62,bx));by=Math.max(58,Math.min(H-58,by));
  ctx.save();
- if(ghost)ctx.globalAlpha=0.55;
- // sombra suave deslocada
- ctx.save();ctx.translate(7,11+lift*0.25);
- ctx.fillStyle="rgba(0,0,0,.28)";segPath(0,1);ctx.fill();ctx.restore();
- // ---- madeira clara: degradê cilíndrico + veio longitudinal ondulado ----
- const mid=P(0.3),mw=halfW(0.3);
- const wood=ctx.createLinearGradient(mid.x+px*mw,mid.y+py*mw,mid.x-px*mw,mid.y-py*mw);
- wood.addColorStop(0,"#7c4c1e");wood.addColorStop(.30,"#dfae72");
- wood.addColorStop(.52,"#f6e3ba");wood.addColorStop(.74,"#d9a763");wood.addColorStop(1,"#6e421a");
- seg(0.045,0.56,wood);
- ctx.save();segPath(0.045,0.56);ctx.clip();
- let seed=987654;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
- for(let i=0;i<26;i++){ // veios seguindo o taco, com ondulação e nós raros
-  const off=-0.92+rnd()*1.84,ph=rnd()*9,amp=0.10+rnd()*0.22;
-  ctx.strokeStyle=rnd()<0.62?"rgba(120,72,28,"+(0.16+rnd()*0.30)+")"
-                             :"rgba(255,240,205,"+(0.14+rnd()*0.22)+")";
-  ctx.lineWidth=0.6+rnd()*1.1;ctx.beginPath();
-  for(let t=0.05;t<=0.56;t+=0.045){
-   const p=P(t),o=(off+Math.sin(t*22+ph)*amp)*halfW(t);
-   const x=p.x+px*o,y=p.y+py*o;
-   t===0.05?ctx.moveTo(x,y):ctx.lineTo(x,y);
-  }
-  ctx.stroke();
+ if(ghost)ctx.globalAlpha=0.88;
+ ctx.translate(bx,by);ctx.rotate(Math.atan2(dy,dx));
+ // sombra
+ ctx.fillStyle="rgba(0,0,0,.35)";
+ ctx.beginPath();ctx.ellipse(4,10,62,46,0,0,7);ctx.fill();
+ // rabinho
+ ctx.fillStyle=skin;ctx.strokeStyle="rgba(0,0,0,.45)";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(-54,-8);ctx.lineTo(-74,0);ctx.lineTo(-54,9);ctx.closePath();
+ ctx.fill();ctx.stroke();
+ // patinhas remando de leve (idle) / firmes ao carregar forca
+ const paddle=Math.sin(t*6)*(ghost?3:5)*(1-pw*0.7);
+ for(const [lx,ly,ph] of [[36,-40,0],[36,40,Math.PI],[-36,-40,Math.PI],[-36,40,0]]){
+  const ox=Math.sin(t*6+ph)*(ghost?3:5)*(1-pw*0.7);
+  ctx.save();ctx.translate(lx+ox,ly);ctx.rotate(ly<0?-0.5:0.5);
+  ctx.fillStyle=skin;ctx.strokeStyle="rgba(0,0,0,.5)";ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.ellipse(0,0,19,12,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#f2e3b3"; // unhazinhas
+  for(let i=-1;i<=1;i++){ctx.beginPath();
+   ctx.moveTo(15,i*6-3);ctx.lineTo(23,i*6);ctx.lineTo(15,i*6+3);ctx.closePath();ctx.fill();}
+  ctx.restore();
  }
- // brilho longitudinal no topo do cilindro
- ctx.strokeStyle="rgba(255,250,230,.55)";ctx.lineWidth=1.6;ctx.beginPath();
- for(let t=0.05;t<=0.56;t+=0.05){const p=P(t),o=-0.38*halfW(t);
-  const x=p.x+px*o,y=p.y+py*o;t===0.05?ctx.moveTo(x,y):ctx.lineTo(x,y);}
- ctx.stroke();
+ // cabeca: sai pra fora mirando, encolhe pra dentro do casco puxando a forca
+ const headOut=26-pw*21; // 26 fora -> 5 encolhida
+ ctx.fillStyle=skin;ctx.strokeStyle="rgba(0,0,0,.5)";ctx.lineWidth=2.4;
+ ctx.beginPath();ctx.ellipse(48+headOut*0.55,0,20,13,0,0,7);ctx.fill();ctx.stroke(); // pescoco
+ ctx.beginPath();ctx.ellipse(58+headOut,0,19,15,0,0,7);ctx.fill();ctx.stroke();     // cabeca
+ // olho focado na branca + bochecha + sorriso
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(66+headOut,-6,6.5,0,7);ctx.fill();
+ ctx.fillStyle="#14210f";ctx.beginPath();ctx.arc(69+headOut,-6,3.4,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(70+headOut,-7.5,1.3,0,7);ctx.fill();
+ ctx.strokeStyle="rgba(20,40,15,.8)";ctx.lineWidth=2.4;
+ ctx.beginPath();ctx.arc(70+headOut,3,6,0.15*Math.PI,0.75*Math.PI);ctx.stroke();
+ ctx.fillStyle="rgba(255,140,140,.55)";
+ ctx.beginPath();ctx.ellipse(62+headOut,7,5,3.4,0,0,7);ctx.fill();
+ // casco grande com placas
+ const sg=ctx.createRadialGradient(-14,-18,10,0,0,66);
+ sg.addColorStop(0,shellC);sg.addColorStop(.55,shellA);sg.addColorStop(1,shellB);
+ ctx.fillStyle=sg;ctx.strokeStyle="rgba(8,35,14,.85)";ctx.lineWidth=5;
+ ctx.beginPath();ctx.ellipse(0,0,60,45,0,0,7);ctx.fill();ctx.stroke();
+ ctx.save();
+ ctx.beginPath();ctx.ellipse(0,0,56,41,0,0,7);ctx.clip();
+ // placas hexagonais
+ const hex=(hx,hy,hr,fill)=>{ctx.beginPath();
+  for(let i=0;i<6;i++){const a=i*Math.PI/3+Math.PI/6;
+   const px=hx+Math.cos(a)*hr,py=hy+Math.sin(a)*hr;
+   i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+  ctx.strokeStyle="rgba(8,35,14,.55)";ctx.lineWidth=2.4;ctx.stroke();};
+ let row=0;
+ for(let hy=-36;hy<=36;hy+=24,row++)
+  for(let hx=-52+(row%2)*14;hx<=52;hx+=28)
+   hex(hx,hy,15,((hx+hy)/10)%2<1?shellA:shellB);
+ // brilho do casco
+ const hl=ctx.createRadialGradient(-20,-24,4,-20,-24,60);
+ hl.addColorStop(0,"rgba(255,255,255,.38)");hl.addColorStop(1,"rgba(255,255,255,0)");
+ ctx.fillStyle=hl;ctx.fillRect(-60,-45,120,90);
  ctx.restore();
- // contorno fino da madeira
- ctx.strokeStyle="rgba(60,34,10,.55)";ctx.lineWidth=0.8;segPath(0.045,0.56);ctx.stroke();
- // ---- anel decorativo na junção ----
- seg(0.545,0.568,"#f3e2b8");seg(0.568,0.582,"#8a2b3a");seg(0.582,0.596,"#1c1c22");
- // ---- empunhadura: couro escuro com treliça diagonal ----
- const gm=P(0.75),gw=halfW(0.75);
- const grip=ctx.createLinearGradient(gm.x+px*gw,gm.y+py*gw,gm.x-px*gw,gm.y-py*gw);
- grip.addColorStop(0,"#0e0703");grip.addColorStop(.34,"#4a2a16");
- grip.addColorStop(.55,"#66401f");grip.addColorStop(1,"#0a0502");
- seg(0.596,0.925,grip);
- ctx.save();segPath(0.596,0.925);ctx.clip();
- ctx.lineWidth=1.15;
- for(const dir of[1,-1]){ // treliça nos dois sentidos
-  ctx.strokeStyle=dir>0?"rgba(232,193,136,.34)":"rgba(0,0,0,.42)";
-  for(let t=0.60;t<0.95;t+=0.024){
-   const a=P(t),b=P(Math.min(0.925,t+0.030*dir<0.596?0.596:t+0.030));
-   ctx.beginPath();
-   ctx.moveTo(a.x+px*halfW(t),a.y+py*halfW(t));
-   ctx.lineTo(b.x-px*halfW(Math.min(0.925,t+0.030)),b.y-py*halfW(Math.min(0.925,t+0.030)));
-   ctx.stroke();
-  }
+ // ESPINHOS grandes saindo das placas
+ const spikes=[[-38,-22,20],[-14,-30,24],[12,-28,22],[34,-16,18],
+               [-44,4,22],[-18,-2,27],[8,0,25],[32,10,19],
+               [-30,24,19],[-4,26,22],[22,24,17]];
+ for(const [sx,sy,sh2] of spikes){
+  const lean=sx*0.012;
+  const grd=ctx.createLinearGradient(sx,sy,sx+lean*sh2,sy-sh2);
+  grd.addColorStop(0,"#c9a86a");grd.addColorStop(.6,"#f2e3b3");grd.addColorStop(1,"#fff8e0");
+  ctx.fillStyle=grd;ctx.strokeStyle="rgba(70,48,14,.8)";ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(sx-8,sy+4);
+  ctx.quadraticCurveTo(sx-2,sy-sh2*0.55,sx+lean*sh2,sy-sh2);
+  ctx.quadraticCurveTo(sx+3,sy-sh2*0.5,sx+8,sy+4);
+  ctx.closePath();ctx.fill();ctx.stroke();
  }
- ctx.strokeStyle="rgba(255,240,210,.30)";ctx.lineWidth=1.5;ctx.beginPath();
- for(let t=0.60;t<=0.925;t+=0.05){const p=P(t),o=-0.40*halfW(t);
-  const x=p.x+px*o,y=p.y+py*o;t===0.60?ctx.moveTo(x,y):ctx.lineTo(x,y);}
- ctx.stroke();
- ctx.restore();
- ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=0.8;segPath(0.596,0.925);ctx.stroke();
- // ---- butt cap + borracha final ----
- seg(0.925,0.972,"#23232c");seg(0.972,1,"#060606");
- const bp=P(1);
- ctx.fillStyle="#3a3a46";
- ctx.beginPath();ctx.ellipse(bp.x,bp.y,halfW(1),halfW(1)*0.55,Math.atan2(dy,dx),0,7);ctx.fill();
- // ---- virola + ponteira azul com textura de couro ----
- seg(0.016,0.045,"#f6f2e6");
- const tipGrad=ctx.createLinearGradient(tipX+px*3,tipY+py*3,tipX-px*3,tipY-py*3);
- tipGrad.addColorStop(0,"#1d4e7e");tipGrad.addColorStop(.5,"#3d7fc0");tipGrad.addColorStop(1,"#173f68");
- seg(0,0.016,tipGrad);
- ctx.fillStyle="rgba(220,238,255,.5)";
- for(let i=0;i<7;i++){const p=P(0.003+((i*37)%10)*0.0012),o=((i*53)%7-3)*0.7;
-  ctx.beginPath();ctx.arc(p.x+px*o,p.y+py*o,0.55,0,7);ctx.fill();}
- const tp=P(0);
- ctx.fillStyle="#4a90d9";
- ctx.beginPath();ctx.ellipse(tp.x,tp.y,halfW(0),halfW(0)*0.6,Math.atan2(dy,dx),0,7);ctx.fill();
+ // aro do casco por cima da base dos espinhos da borda
+ ctx.strokeStyle="rgba(8,35,14,.65)";ctx.lineWidth=3;
+ ctx.beginPath();ctx.ellipse(0,0,58,43,0,0,7);ctx.stroke();
  ctx.restore();
 }
 
@@ -1068,7 +1259,7 @@ function drawSpinPicker(){
  const cx=480,cy=300,r=105;
  ctx.fillStyle="rgba(0,0,0,.72)";rr(cx-r-46,cy-r-56,(r+46)*2,(r+56)*2-8,20);ctx.fill();
  ctx.fillStyle="#fff";ctx.font="800 19px system-ui";ctx.textAlign="center";
- ctx.fillText("onde o taco bate na branca",cx,cy-r-30);
+ ctx.fillText("onde a tartaruga bate na branca",cx,cy-r-30);
  drawBall(cx,cy,0,r);
  ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=1;
  ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);
@@ -1086,8 +1277,10 @@ function draw(){
  for(const b of sorted)if(b.active)drawBall(b.x,b.y,b.n,R,b);
  if(phase==="aim"&&mode!=="menu"){
   if(myTurn())drawAim(aimAngle,false);
-  else if(remoteAim)drawAim(remoteAim.angle,true);
+  else drawAim(remoteAim?remoteAim.angle:aimAngle,true); // tartaruga do amigo, sempre na mesa
  }
+ if(phase==="ballInHand"&&mode!=="menu"&&!myTurn())
+  drawAim(remoteAim?remoteAim.angle:aimAngle,true);
  if(phase==="ballInHand"&&myTurn()){
   const c=cue();
   ctx.strokeStyle=validCuePos(c.x,c.y)?"#7be495":"#ff5252";
@@ -1547,7 +1740,11 @@ function sendMsg(obj){
   if(t.kind==="ntfy"){
    // servico publico tem limite de requisicoes: mira vai so na reserva,
    // presenca/hello repetidos sao espacados na rota segura
-   if(obj.t==="aim")continue;
+   if(obj.t==="aim"){
+    const key=t.host+"aim",now=Date.now();
+    if(routeThrottle[key]&&now-routeThrottle[key]<1400)continue;
+    routeThrottle[key]=now;
+   }
    if(obj.t==="presence"||obj.t==="ping"||obj.t==="hello"){
     const key=t.host+obj.t,now=Date.now();
     const gap=obj.t==="hello"?6000:12000;
@@ -1820,6 +2017,16 @@ function runPhysicsTests(){
  const moved=balls.filter((b,i)=>b.n>0&&(!b.active||Math.hypot(b.x-before[i].x,b.y-before[i].y)>20)).length;
  const pocketed=balls.filter(b=>b.n>0&&!b.active).length;
  out.push("saida forca maxima: "+moved+"/15 bolas espalharam, "+pocketed+" encaçapada(s), branca ativa="+balls[0].active);
+ // 8 fisica por formato: mesma velocidade inicial, distancias diferentes
+ for(const n of [1,9,8]){
+  onlyBalls([{n,x:130,y:302,vx:300}]);
+  balls[0].rot=0.7;balls[0].av=0;const rot0=balls[0].rot;let d=0,px=balls[0].x;
+  let tt=0;while(Math.hypot(balls[0].vx,balls[0].vy)>0&&tt<12){substep(1/480);tt+=1/480;
+   d+=Math.abs(balls[0].x-px);px=balls[0].x;if(balls[0].x>FR-R-1)break;}
+  simSeconds(1.5);
+  out.push("formato "+shapeOf(n)+" (bola "+n+"): rolou "+Math.round(d)+"px em "+tt.toFixed(2)+
+   "s, girou "+Math.abs(balls[0].rot-rot0).toFixed(1)+"rad, giro final av="+Math.abs(balls[0].av||0).toFixed(2));
+ }
  return out;
 }
 if(new URLSearchParams(location.search).get("autoteste")==="1"){
