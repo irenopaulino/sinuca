@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sinuca Online (provisório)</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,20,13,.82);z-index:10;padding:16px}
+.panel{background:linear-gradient(160deg,#14532d,#0b3520);border:2px solid #b98a4a;border-radius:18px;padding:14px 20px 18px;max-width:420px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.55);max-height:94vh;overflow:auto}
+h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
+.sub{opacity:.85;font-size:14px;margin:0 0 10px}
+.btn{display:block;width:100%;padding:12px;margin:7px 0;border:0;border-radius:12px;font-size:18px;font-weight:800;cursor:pointer;background:#f5c542;color:#231a05}
+.btn:active{transform:scale(.98)}
+.btn.alt{background:#e8f5e9;color:#14532d}
+.btn.ghost{background:transparent;color:#cfe8d4;border:1px solid #4a7a5c;font-weight:600;font-size:15px;padding:9px}
+.row{display:flex;gap:8px;margin:10px 0}
+.row input{flex:1;min-width:0;padding:10px;border-radius:12px;border:2px solid #4a7a5c;background:#082417;color:#fff;font-size:20px;font-weight:800;text-align:center;letter-spacing:4px;text-transform:uppercase}
+.row .btn{width:auto;margin:0;padding:10px 18px}
+.code{font-size:44px;font-weight:900;letter-spacing:8px;margin:4px 0;color:#f5c542}
+.status{font-size:14px;opacity:.92;min-height:20px;margin:8px 0 0}
+.small{font-size:12.5px;opacity:.75;line-height:1.45}
+.hidden{display:none!important}
+#placeBtn{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9;padding:14px 26px;border:0;border-radius:999px;background:#f5c542;color:#231a05;font-size:17px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.78);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="menu" class="overlay">
+ <div class="panel">
+  <h1>🎱 SINUCA</h1>
+  <p class="sub">online, cada um no seu celular — convite pelo WhatsApp</p>
+  <button class="btn" id="btnSolo" style="background:#f5c542;color:#231a05;font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
+  <div class="small">treino livre, sem adversário — só testar a mesa e a física</div>
+  <button class="btn" id="btnCreate">CRIAR SALA</button>
+  <div class="small">você cria e manda o código pro amigo</div>
+  <div class="row">
+   <input id="codeInput" maxlength="500" placeholder="CÓDIGO (pode colar a mensagem)" autocomplete="off" autocapitalize="characters">
+   <button class="btn alt" id="btnJoin">ENTRAR</button>
+  </div>
+  <div class="small">recebeu um código? digita aí e entra na sala dele</div>
+  <button class="btn ghost" id="btnLocal">2 jogadores no mesmo celular (treino)</button>
+  <p class="status" id="menuStatus"></p>
+  <p class="small" id="menuDiag"></p>
+  <button class="btn alt hidden" id="btnRetryJoin">TENTAR DE NOVO</button>
+  <p class="small">arraste ← → pra girar a mira (direita gira pra direita) · puxe a força à direita e solte pra tacar</p>
+ </div>
+</div>
+
+<div id="wait" class="overlay hidden">
+ <div class="panel">
+  <h1>Sala criada!</h1>
+  <p class="sub">você criou a sala — manda o código pro amigo.<br>Ele toca <b>ENTRAR</b> (não CRIAR SALA) e digita o código:</p>
+  <div class="code" id="waitCode">-----</div>
+  <button class="btn whats" id="btnWhats">💬 MANDAR CÓDIGO NO WHATSAPP</button>
+  <button class="btn alt" id="btnCopy">COPIAR CÓDIGO</button>
+  <button class="btn hidden" id="btnRetryWait">TENTAR DE NOVO</button>
+  <p class="status" id="waitStatus">esperando ele entrar…</p>
+  <p class="small" id="waitDiag"></p>
+  <button class="btn ghost" id="btnCancelWait">cancelar</button>
+ </div>
+</div>
+
+<div id="over" class="overlay hidden">
+ <div class="panel">
+  <h1 id="overTitle">🏆</h1>
+  <p class="sub" id="overSub"></p>
+  <button class="btn" id="btnRematch">REVANCHE</button>
+  <button class="btn ghost" id="btnMenu2">voltar ao menu</button>
+  <p class="status" id="overStatus"></p>
+ </div>
+</div>
+
+<button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
+<div id="toast" class="hidden"></div>
+
+<script>
+"use strict";
+/* ============ constantes da mesa (coordenadas lógicas 960x540) ============ */
+const W=960,H=540;
+const FL=76,FR=836,FT=112,FB=492;            // campo de jogo (dentro das tabelas)
+const R=11.5;                                 // raio da bola
+const POCKETS=[
+ {x:FL-4,y:FT-4,r:21},{x:(FL+FR)/2,y:FT-8,r:19},{x:FR+4,y:FT-4,r:21},
+ {x:FL-4,y:FB+4,r:21},{x:(FL+FR)/2,y:FB+8,r:19},{x:FR+4,y:FB+4,r:21}];
+const COLORS={1:"#f7c948",2:"#2456c8",3:"#d92b2b",4:"#6b2fa0",5:"#f07818",6:"#178a4c",7:"#8a2b3a",8:"#151515",
+ 9:"#f7c948",10:"#2456c8",11:"#d92b2b",12:"#6b2fa0",13:"#f07818",14:"#178a4c",15:"#8a2b3a"};
+const FRICTION=105;          // desaceleração do pano px/s²
+const REST_BALL=0.985;        // restituição bola-bola
+const REST_RAIL=0.78;        // restituição da tabela
+const MAX_SHOT=1650;         // velocidade máxima da tacada px/s
+const STOP_V=7;              // abaixo disso a bola para de vez
+
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const $=id=>document.getElementById(id);
+let view={w:0,h:0,scale:1,portrait:false};
+function resize(){
+ view.w=innerWidth;view.h=innerHeight;
+ const dpr=Math.min(devicePixelRatio||1,2);
+ cv.width=view.w*dpr;cv.height=view.h*dpr;view.dpr=dpr;
+ view.portrait=view.h>view.w;
+ view.scale=view.portrait?Math.min(view.h/W,view.w/H):Math.min(view.w/W,view.h/H);
+}
+addEventListener("resize",resize);resize();
+function applyView(){
+ ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+ ctx.fillStyle="#10251a";ctx.fillRect(0,0,view.w,view.h);
+ ctx.translate(view.w/2,view.h/2);
+ if(view.portrait)ctx.rotate(Math.PI/2);
+ ctx.scale(view.scale,view.scale);
+ ctx.translate(-W/2,-H/2);
+}
+function toLogical(cx,cy){
+ let x=cx-view.w/2,y=cy-view.h/2;
+ if(view.portrait){const t=x;x=y;y=-t;}
+ return {x:x/view.scale+W/2,y:y/view.scale+H/2};
+}
+
+/* ============ estado do jogo ============ */
+let balls=[],turn=0,groups=[null,null],phase="menu",message="";
+let aimAngle=0,power=0,spin={x:0,y:0},spinOpen=false,muted=false;
+let mode="menu";              // menu | solo | local | online
+let soloCount=0,rackPos={};
+let myPlayer=null,isHost=false,roomCode="",connected=false;
+let shotInfo=null,winner=null,breaker=0,remoteAim=null,placing=false;
+let lastAimSent=0,shotsTaken=0,strikeAnim=null; // strikeAnim: avanço do taco ao soltar a força
+
+/* orientação 3D da bola (quaternion) pra marcação girar ao rolar.
+   Coordenadas matemáticas: X direita, Y cima, Z pra fora da tela (pro jogador). */
+function qMul(a,b){return{
+ w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z,
+ x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+ y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
+ z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w};}
+function qAxis(ax,ay,az,ang){
+ const s=Math.sin(ang/2),l=Math.hypot(ax,ay,az)||1;
+ return{w:Math.cos(ang/2),x:ax/l*s,y:ay/l*s,z:az/l*s};}
+function qRot(q,v){ // gira vetor local v pela orientação q
+ const r=qMul(qMul(q,{w:0,x:v[0],y:v[1],z:v[2]}),{w:q.w,x:-q.x,y:-q.y,z:-q.z});
+ return[r.x,r.y,r.z];}
+function ballQ(n){ // orientação inicial variada, determinística por número
+ if(n===0)return{w:1,x:0,y:0,z:0};
+ return qMul(qAxis(0,1,0,(n*47)%360*Math.PI/180),
+             qAxis(1,0,0,((n*31)%70-35)*Math.PI/180));}
+function rollBall(b,h){
+ const sp=Math.hypot(b.vx,b.vy);
+ if(sp<0.5)return;
+ if(!b.q)b.q=ballQ(b.n);
+ // rolamento sem deslizar: eixo perpendicular à velocidade, ângulo = distância/raio
+ let k=1;
+ if(b.n===0)k=1+cueSpin.y*0.45; // rosca alto/baixo acelera/freia o giro visual da branca
+ const ang=sp*h/R*k;
+ // velocidade matemática (vx,-vy); eixo = Z × v = (vy, vx) normalizado
+ b.q=qMul(qAxis(b.vy,b.vx,0,ang),b.q);
+ const l=Math.hypot(b.q.w,b.q.x,b.q.y,b.q.z);
+ b.q={w:b.q.w/l,x:b.q.x/l,y:b.q.y/l,z:b.q.z/l};
+}
+function markPos(b){ // onde o disco do número (+Z local) está na face, em unidades de raio
+ const q=b.q||ballQ(b.n),d=qRot(q,[0,0,1]);
+ return{x:d[0],y:-d[1],z:d[2]};}
+function rack(){
+ balls=[{n:0,x:FL+190,y:(FT+FB)/2,vx:0,vy:0,active:true}];
+ rackPos={0:{x:FL+190,y:(FT+FB)/2}};
+ const order=[1,9,2,10,8,3,11,4,14,5,12,6,15,7,13];
+ const ax=FR-210,ay=(FT+FB)/2,dx=R*1.74,dy=R*2.02;let i=0;
+ for(let col=0;col<5;col++)for(let row=0;row<=col;row++){
+  const n=order[i++],bx=ax+col*dx,by=ay+(row-col/2)*dy;
+  balls.push({n,x:bx,y:by,vx:0,vy:0,active:true,q:ballQ(n)});rackPos[n]={x:bx,y:by};
+ }
+}
+function cue(){return balls[0];}
+function groupOf(n){return n===0?null:n===8?"eight":n<8?"solids":"stripes";}
+function remaining(p){
+ const g=groups[p];if(!g)return[];
+ return balls.filter(b=>b.active&&groupOf(b.n)===g).map(b=>b.n);
+}
+function newGame(firstBreaker){
+ breaker=firstBreaker;turn=breaker;groups=[null,null];winner=null;
+ rack();phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;
+ message="Jogador "+(turn+1)+" sai — mesa aberta";
+ $("over").classList.add("hidden");$("placeBtn").classList.add("hidden");
+}
+/* ============ modo sozinho (treino livre) ============ */
+const SOLO_BTNS=[
+ {id:"restart",label:"↻ RECOMEÇAR",x:360,y:12,w:150,h:52},
+ {id:"back",label:"BOLAS DE VOLTA",x:522,y:12,w:172,h:52},
+ {id:"menu",label:"VOLTAR",x:44,y:478,w:110,h:48}];
+function startSolo(){
+ mode="solo";myPlayer=null;soloCount=0;turn=0;groups=[null,null];winner=null;
+ rack();phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;placing=false;
+ message="Treino livre — atire à vontade";
+ $("menu").classList.add("hidden");$("over").classList.add("hidden");
+ $("placeBtn").classList.add("hidden");
+}
+function soloBallsBack(){
+ let returned=0;
+ for(const b of balls){
+  if(b.n===0||b.active)continue;
+  const home=rackPos[b.n]||{x:FR-210,y:(FT+FB)/2};
+  let spot=null;
+  outer:for(let ring=0;ring<14&&!spot;ring++)
+   for(let a=0;a<12;a++){
+    const x=home.x+Math.cos(a/12*6.283)*ring*16,y=home.y+Math.sin(a/12*6.283)*ring*16;
+    if(x<FL+R||x>FR-R||y<FT+R||y>FB-R)continue;
+    if(balls.every(o=>o===b||!o.active||Math.hypot(o.x-x,o.y-y)>=2*R+1)){spot={x,y};break outer;}
+   }
+  if(spot){b.x=spot.x;b.y=spot.y;b.vx=0;b.vy=0;b.active=true;returned++;}
+ }
+ soloCount=Math.max(0,soloCount-returned);
+ if(returned)toast(returned+" bola(s) de volta na mesa");
+ else toast("nenhuma bola encaçapada ainda");
+ message="Treino livre · encaçapadas: "+soloCount;
+}
+function soloAction(id){
+ if(id==="restart"){startSolo();toast("mesa remontada — bom treino!");}
+ else if(id==="back")soloBallsBack();
+ else if(id==="menu"){
+  mode="menu";phase="menu";placing=false;power=0;
+  $("placeBtn").classList.add("hidden");$("menu").classList.remove("hidden");
+ }
+}
+/* ============ som realista seco (WebAudio sintetizado, sem eco) ============ */
+let AC=null,master=null,noiseBuf=null,voices=0,audioUnlocked=false;
+let rollSrc=null,rollGain=null,rollFilter=null;
+function audio(){
+ if(!AC){
+  try{
+   AC=new(window.AudioContext||window.webkitAudioContext)();
+   const comp=AC.createDynamicsCompressor();
+   comp.threshold.value=-16;comp.knee.value=18;comp.ratio.value=14;
+   comp.attack.value=0.002;comp.release.value=0.16;
+   master=AC.createGain();master.gain.value=0.92;
+   master.connect(comp);comp.connect(AC.destination);
+   noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+   const d=noiseBuf.getChannelData(0);let last=0;
+   for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+0.22*w)/1.22;d[i]=last*2.4;}
+  }catch(e){AC=null;}
+ }
+ if(AC&&AC.state==="suspended"){
+  const p=AC.resume();
+  if(p&&p.then)p.then(()=>{audioUnlocked=AC.state==="running";}).catch(()=>{});
+ }
+ if(AC&&AC.state==="running")audioUnlocked=true;
+ return AC;
+}
+function unlockAudio(){
+ const ac=audio();if(!ac)return;
+ try{ // buffer silencioso dentro do gesto: destrava iOS/Android de verdade
+  const src=ac.createBufferSource();src.buffer=noiseBuf;
+  const g=ac.createGain();g.gain.value=0.00001;
+  src.connect(g);g.connect(master);src.start();src.stop(ac.currentTime+0.03);
+ }catch(e){}
+ if(ac.state==="running")audioUnlocked=true;
+}
+// desbloqueio no PRIMEIRO toque/clique/tecla, em qualquer lugar (menu inclusive)
+for(const ev of["pointerdown","touchstart","mousedown","click","keydown"])
+ window.addEventListener(ev,unlockAudio,{capture:true,passive:true});
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){if(rollGain&&AC)rollGain.gain.setTargetAtTime(0,AC.currentTime,0.03);}
+ else if(!muted)audio();
+});
+function voiceOK(){
+ if(muted||voices>=14)return false;
+ voices++;setTimeout(()=>{voices=Math.max(0,voices-1);},260);
+ return true;
+}
+function noiseHit(dur,vol,type,freq,q,delay){
+ if(!voiceOK())return;const ac=audio();if(!ac||!master)return;
+ const t=ac.currentTime+(delay||0);
+ const src=ac.createBufferSource();src.buffer=noiseBuf;
+ src.playbackRate.value=0.92+Math.random()*0.16;
+ const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q||0.8;
+ const g=ac.createGain();
+ g.gain.setValueAtTime(vol,t);
+ g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+ src.connect(f);f.connect(g);g.connect(master);
+ src.start(t,Math.random()*0.5);src.stop(t+dur+0.03);
+}
+function toneHit(freq0,freq1,dur,vol,delay,type){
+ if(!voiceOK())return;const ac=audio();if(!ac||!master)return;
+ const t=ac.currentTime+(delay||0);
+ const o=ac.createOscillator(),g=ac.createGain();
+ o.type=type||"sine";
+ o.frequency.setValueAtTime(freq0,t);
+ o.frequency.exponentialRampToValueAtTime(Math.max(40,freq1),t+dur);
+ g.gain.setValueAtTime(vol,t);
+ g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.03);
+}
+const sfx={
+ // tacada: click seco da ponteira de couro na fenólica
+ cue:p=>{noiseHit(0.045,0.16+0.5*p,"bandpass",2500+900*p,1.1);
+         toneHit(1750,900,0.055,0.10+0.22*p);},
+ // bola com bola: clack fenólico — fraca é toque, forte é estalo
+ ball:v=>{const i=Math.min(1,v/1150),vol=0.035+0.55*Math.pow(i,1.25);
+          noiseHit(0.035+0.03*i,vol,"bandpass",1900+2400*i,2.2);
+          toneHit(2900+900*i,1500,0.04,vol*0.45);},
+ // tabela: baque surdo de borracha + madeira
+ rail:v=>{const i=Math.min(1,v/900);
+          noiseHit(0.09,0.05+0.30*i,"lowpass",520,0.7);
+          toneHit(165,82,0.11,0.05+0.20*i);},
+ // caçapa: bola bate no fundo, couro/rede balança
+ pocket:()=>{noiseHit(0.10,0.42,"lowpass",640,0.7);
+             toneHit(150,64,0.17,0.34);
+             noiseHit(0.16,0.13,"bandpass",1150,0.8,0.075);
+             toneHit(105,58,0.13,0.16,0.13);},
+ foul:()=>{toneHit(233,233,0.13,0.16,0,"triangle");
+           toneHit(185,185,0.18,0.16,0.14,"triangle");}
+};
+// rolamento: ruído filtrado bem baixo, proporcional à bola mais rápida
+function updateRolling(){
+ if(!AC||!master)return;
+ let sp=0;for(const b of balls)if(b.active)sp=Math.max(sp,Math.hypot(b.vx,b.vy));
+ const target=(!muted&&!document.hidden&&sp>45)
+   ?Math.min(0.045,0.006+sp/26000):0;
+ if(target>0&&!rollSrc){
+  rollSrc=AC.createBufferSource();rollSrc.buffer=noiseBuf;rollSrc.loop=true;
+  rollFilter=AC.createBiquadFilter();rollFilter.type="lowpass";rollFilter.frequency.value=430;
+  rollGain=AC.createGain();rollGain.gain.value=0;
+  rollSrc.connect(rollFilter);rollFilter.connect(rollGain);rollGain.connect(master);
+  rollSrc.start();
+ }
+ if(rollGain){
+  rollGain.gain.setTargetAtTime(target,AC.currentTime,0.07);
+  if(rollFilter)rollFilter.frequency.setTargetAtTime(300+Math.min(650,sp*0.55),AC.currentTime,0.09);
+ }
+}
+
+/* ============ FÍSICA ============ */
+let cueSpin={x:0,y:0},cueSpinDir={x:1,y:0},spinApplied=false;
+function shoot(angle,pw,sp,cuePos){
+ const c=cue();
+ if(cuePos){c.x=cuePos.x;c.y=cuePos.y;}
+ c.active=true;
+ const v=120+pw*(MAX_SHOT-120);
+ c.vx=Math.cos(angle)*v;c.vy=Math.sin(angle)*v;
+ cueSpin={x:sp?sp.x:0,y:sp?sp.y:0};
+ cueSpinDir={x:Math.cos(angle),y:Math.sin(angle)};
+ spinApplied=false;
+ shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:turn,
+   clearedBefore:groups[turn]?remaining(turn).length===0:false};
+ phase="rolling";power=0;remoteAim=null;
+ sfx.cue(pw);
+}
+function allStopped(){return balls.every(b=>!b.active||(b.vx===0&&b.vy===0));}
+
+function stepPhysics(dt){
+ const steps=Math.max(1,Math.ceil(dt/(1/480))),h=dt/steps;
+ for(let s=0;s<steps;s++)substep(h);
+ if(phase==="rolling"&&allStopped())resolveShot();
+}
+function substep(h){
+ for(const b of balls){
+  if(!b.active)continue;
+  const sp=Math.hypot(b.vx,b.vy);
+  if(sp>0){
+   // efeito lateral curva a branca de leve
+   if(b.n===0&&Math.abs(cueSpin.x)>0.02){
+    const px=-b.vy/sp,py=b.vx/sp,k=cueSpin.x*55*h;
+    b.vx+=px*k;b.vy+=py*k;
+   }
+   // atrito do pano: desaceleração constante
+   const ns=Math.max(0,sp-FRICTION*h-sp*0.06*h);
+   if(ns<STOP_V&&sp<STOP_V+ FRICTION*h){b.vx=0;b.vy=0;}
+   else{b.vx*=ns/sp;b.vy*=ns/sp;}
+   b.x+=b.vx*h;b.y+=b.vy*h;
+   rollBall(b,h); // marcação gira junto com o rolamento
+  }
+  // caçapas (boca real: rápida demais na quina não cai)
+  for(const p of POCKETS){
+   const d=Math.hypot(b.x-p.x,b.y-p.y),v=Math.hypot(b.vx,b.vy);
+   if(d<p.r&&(v<1050||d<p.r*0.55)){pocketBall(b);break;}
+   if(d<p.r+3&&v>=1050&&d>0.1){ // bateu na quina: ricocheteia pra fora
+    const nx=(b.x-p.x)/d,ny=(b.y-p.y)/d,vn=b.vx*nx+b.vy*ny;
+    if(vn<0){b.vx-=1.55*vn*nx;b.vy-=1.55*vn*ny;b.x=p.x+nx*(p.r+3);b.y=p.y+ny*(p.r+3);}
+    break;
+   }
+  }
+  if(!b.active)continue;
+  // tabelas (com vão nas caçapas)
+  const nearPocket=POCKETS.some(p=>Math.hypot(b.x-p.x,b.y-p.y)<p.r+16);
+  if(!nearPocket){
+   if(b.x<FL+R){b.x=FL+R;railBounce(b,"x",1);}
+   else if(b.x>FR-R){b.x=FR-R;railBounce(b,"x",-1);}
+   if(b.y<FT+R){b.y=FT+R;railBounce(b,"y",1);}
+   else if(b.y>FB-R){b.y=FB-R;railBounce(b,"y",-1);}
+  }else{
+   // quinas da caçapa: empurra pra dentro do campo se escapar
+   b.x=Math.max(FL-14,Math.min(FR+14,b.x));
+   b.y=Math.max(FT-14,Math.min(FB+14,b.y));
+   if((b.x<FL+R&&Math.abs(b.vx)>0&&b.x<FL-2)||(b.x>FR-R&&b.x>FR+2))b.vx*=-REST_RAIL*0.7;
+   if((b.y<FT+R&&b.y<FT-2)||(b.y>FB-R&&b.y>FB+2))b.vy*=-REST_RAIL*0.7;
+  }
+ }
+ // colisões bola-bola (massas iguais: troca a componente normal)
+ for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+  const a=balls[i],b=balls[j];
+  if(!a.active||!b.active)continue;
+  let dx=b.x-a.x,dy=b.y-a.y;const d2=dx*dx+dy*dy,min=2*R;
+  if(d2>=min*min||d2===0)continue;
+  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,overlap=(min-d)/2;
+  a.x-=nx*overlap;a.y-=ny*overlap;b.x+=nx*overlap;b.y+=ny*overlap;
+  const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;
+  if(vn>=0)continue;
+  const imp=-(1+REST_BALL)/2*vn;
+  a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;
+  const impact=Math.abs(vn);
+  if(impact>25)sfx.ball(impact);
+  if(shotInfo&&phase==="rolling"){
+   if(a.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=b.n;
+   if(b.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=a.n;
+  }
+  // efeito alto/baixo age no primeiro contato da branca
+  if(!spinApplied&&(a.n===0||b.n===0)&&Math.abs(cueSpin.y)>0.03){
+   spinApplied=true;
+   const c=cue(),k=cueSpin.y*impact*0.42;
+   c.vx+=cueSpinDir.x*k;c.vy+=cueSpinDir.y*k;
+  }
+ }
+ // efeito decai com o tempo
+ cueSpin.x*=Math.exp(-0.55*h);cueSpin.y*=Math.exp(-0.8*h);
+}
+function railBounce(b,axis,dir){
+ const vBefore=axis==="x"?Math.abs(b.vx):Math.abs(b.vy);
+ if(axis==="x"){
+  b.vx=Math.abs(b.vx)*REST_RAIL*dir;
+  b.vy*=0.92;
+  if(b.n===0)b.vy+=cueSpin.x*140*dir;      // efeito lateral muda a saída
+ }else{
+  b.vy=Math.abs(b.vy)*REST_RAIL*dir;
+  b.vx*=0.92;
+  if(b.n===0)b.vx+=-cueSpin.x*140*dir;
+ }
+ if(vBefore>60)sfx.rail(vBefore);
+}
+function pocketBall(b){
+ b.active=false;b.vx=0;b.vy=0;sfx.pocket();
+ if(shotInfo&&phase==="rolling"){
+  if(b.n===0)shotInfo.scratch=true;else shotInfo.pocketed.push(b.n);
+ }
+}
+
+/* ============ regras (bola 8 de bar, simplificada) ============ */
+function myTurn(){return mode==="local"||mode==="solo"||myPlayer===turn;}
+function resolveShot(){
+ if(!shotInfo){phase="aim";return;}
+ const info=shotInfo;shotInfo=null;
+ if(mode==="solo"){ // treino livre: sem vez, sem falta, sem perder
+  soloCount+=info.pocketed.length;
+  spin={x:0,y:0};
+  if(info.scratch){
+   phase="ballInHand";placing=true;
+   const c=cue();c.active=true;c.vx=0;c.vy=0;
+   if(!validCuePos(c.x,c.y)){c.x=FL+190;c.y=(FT+FB)/2;}
+   message="Branca caiu — coloque onde quiser · encaçapadas: "+soloCount;
+   $("placeBtn").classList.remove("hidden");
+  }else{
+   phase="aim";
+   const left=balls.filter(b=>b.n>0&&b.active).length;
+   message=left===0?"Matou todas as 15! 🎉 RECOMEÇAR ou BOLAS DE VOLTA"
+    :"Treino livre · encaçapadas: "+soloCount+" · faltam "+left;
+   if(info.pocketed.length)toast(message);
+  }
+  return;
+ }
+ const shooter=info.shooter,other=1-shooter;
+ const pocketed8=info.pocketed.includes(8);
+ let foul=info.scratch||info.firstHit===null;
+ if(!foul&&groups[shooter]&&info.firstHit!==null){
+  const fh=groupOf(info.firstHit);
+  if(fh!==groups[shooter]&&!(fh==="eight"&&info.clearedBefore))foul=true;
+ }
+ if(pocketed8){
+  const legal=info.clearedBefore&&!info.scratch&&info.firstHit===8;
+  winner=legal?shooter:other;phase="over";
+  message=legal?"Jogador "+(shooter+1)+" matou a 8 e venceu! 🏆"
+               :"Bola 8 fora de hora — Jogador "+(other+1)+" vence! 🏆";
+  showOver();afterResolve();return;
+ }
+ // define grupos na primeira encaçapada
+ if(!groups[shooter]&&info.pocketed.length){
+  const g=groupOf(info.pocketed.find(n=>n!==8));
+  if(g){groups[shooter]=g;groups[other]=g==="solids"?"stripes":"solids";}
+ }
+ const own=groups[shooter]
+   ?info.pocketed.some(n=>groupOf(n)===groups[shooter])
+   :info.pocketed.length>0;
+ if(own&&!foul){
+  turn=shooter;phase="aim";
+  message="Encaçapou! Jogador "+(turn+1)+" continua";
+ }else{
+  turn=other;
+  if(foul){
+   phase="ballInHand";placing=true;
+   const c=cue();c.active=true;c.vx=0;c.vy=0;
+   if(!validCuePos(c.x,c.y)){c.x=FL+190;c.y=(FT+FB)/2;}
+   message=(info.scratch?"Branca caiu! ":"Falta! ")+"Bola na mão do Jogador "+(turn+1);
+   sfx.foul();
+   if(myTurn())$("placeBtn").classList.remove("hidden");
+  }else{
+   phase="aim";message="Vez do Jogador "+(turn+1);
+  }
+ }
+ spin={x:0,y:0};
+ afterResolve();
+}
+function validCuePos(x,y){
+ if(x<FL+R||x>FR-R||y<FT+R||y>FB-R)return false;
+ return balls.every(b=>b.n===0||!b.active||Math.hypot(b.x-x,b.y-y)>=2*R+1);
+}
+function showOver(){
+ $("overTitle").textContent="🏆 Jogador "+(winner+1)+" venceu!";
+ $("overSub").textContent=mode==="online"
+   ?(winner===myPlayer?"Você ganhou! 🎉":"Seu amigo ganhou dessa vez.")
+   :message;
+ $("overStatus").textContent="";
+ $("over").classList.remove("hidden");
+}
+function afterResolve(){
+ // anfitrião é a autoridade: manda o estado oficial pro amigo
+ if(mode==="online"&&isHost)sendMsg({t:"snapshot",snap:snapshot()});
+}
+function snapshot(){
+ return{balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,active:b.active})),
+  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message};
+}
+function applySnapshot(s){
+ for(const sb of s.balls){const b=balls.find(x=>x.n===sb.n);
+  if(b){b.x=sb.x;b.y=sb.y;b.active=sb.active;b.vx=0;b.vy=0;}}
+ turn=s.turn;groups=s.groups;winner=s.winner;breaker=s.breaker;message=s.message;
+ phase=s.phase;placing=phase==="ballInHand";spin={x:0,y:0};remoteAim=null;
+ $("placeBtn").classList.toggle("hidden",!(placing&&myTurn()));
+ if(phase==="over")showOver();else $("over").classList.add("hidden");
+}
+/* ============ desenho ============ */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function drawBall(x,y,n,r,ball){
+ r=r||R;
+ const q=ball?(ball.q||ballQ(n)):ballQ(n===0?0:n);
+ // sombra fixa no chão (não gira com a bola)
+ ctx.fillStyle="rgba(0,0,0,.35)";
+ ctx.beginPath();ctx.ellipse(x+3,y+4,r*0.95,r*0.8,0,0,7);ctx.fill();
+ // corpo base
+ if(n===0){
+  const g=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);
+  g.addColorStop(0,"#ffffff");g.addColorStop(1,"#cfd4d1");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+ }else if(n>8){ // listrada: base branca, faixa gira com a bola
+  ctx.fillStyle="#f4f1e8";ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  drawStripe(x,y,r,q,COLORS[n]);
+ }else{
+  const g=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);
+  g.addColorStop(0,shade(COLORS[n],55));g.addColorStop(1,shade(COLORS[n],-35));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+ }
+ // marcações que giram: discos do número nos dois polos (+Z e -Z locais)
+ if(n>0){drawNumberDisc(x,y,r,q,1,n);drawNumberDisc(x,y,r,q,-1,n);}
+ else{ // branca: pontinhos vermelhos pra enxergar o giro
+  for(const v of [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]){
+   const d=qRot(q,v);if(d[2]<=0.05)continue;
+   const px=x+d[0]*r,py=y-d[1]*r,rr2=r*0.16*Math.max(0.25,d[2]);
+   ctx.fillStyle="rgba(200,40,40,.85)";
+   ctx.beginPath();ctx.ellipse(px,py,rr2,rr2,0,0,7);ctx.fill();
+  }
+ }
+ // sombreamento esférico fixo por cima das marcações (luz não gira)
+ const sh=ctx.createRadialGradient(x-r*0.4,y-r*0.45,r*0.2,x,y,r*1.05);
+ sh.addColorStop(0,"rgba(255,255,255,.14)");
+ sh.addColorStop(.55,"rgba(0,0,0,0)");
+ sh.addColorStop(1,"rgba(0,0,0,.34)");
+ ctx.fillStyle=sh;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+ ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1;
+ ctx.beginPath();ctx.arc(x,y,r-0.5,0,7);ctx.stroke();
+ // brilho especular fixo
+ ctx.fillStyle="rgba(255,255,255,.8)";
+ ctx.beginPath();ctx.ellipse(x-r*0.38,y-r*0.45,r*0.2,r*0.13,-0.7,0,7);ctx.fill();
+}
+function drawStripe(x,y,r,q,color){
+ // faixa = região da esfera com |Y local| < 0.58, projetada na face visível
+ const axis=qRot(q,[0,1,0]); // eixo da faixa em coords matemáticas
+ ctx.save();
+ ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip();
+ ctx.fillStyle=color;
+ const step=0.055;
+ for(let sx=-1;sx<1;sx+=step){
+  let runStart=null;
+  for(let sy=-1;sy<=1.0001;sy+=step){
+   const d2=sx*sx+sy*sy;
+   let inside=false;
+   if(d2<1){
+    const z=Math.sqrt(1-d2);
+    // direção do ponto na face: matemática (sx, -sy, z)
+    inside=Math.abs(axis[0]*sx-axis[1]*sy+axis[2]*z)<0.58;
+   }
+   if(inside&&runStart===null)runStart=sy;
+   if(!inside&&runStart!==null){
+    ctx.fillRect(x+sx*r,y+runStart*r,step*r+0.6,(sy-runStart)*r+0.6);
+    runStart=null;
+   }
+  }
+ }
+ ctx.restore();
+}
+function drawNumberDisc(x,y,r,q,pole,n){
+ // disco branco com número no polo local (0,0,pole); some pela borda ao girar
+ const d=qRot(q,[0,0,pole]);
+ if(d[2]<=0.04)return; // atrás da bola
+ const e1=qRot(q,[1,0,0]),e2=qRot(q,[0,1,0]);
+ // projeção na tela: matemática (a,b,c) -> tela (a,-b)
+ const a1x=e1[0]*pole,a1y=-e1[1]*pole,a2x=e2[0],a2y=-e2[1];
+ ctx.save();
+ ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip();
+ ctx.translate(x+d[0]*r,y-d[1]*r);
+ ctx.transform(a1x*r,a1y*r,a2x*r,a2y*r,0,0);
+ ctx.fillStyle="#f8f6ee";
+ ctx.beginPath();ctx.arc(0,0,0.52,0,7);ctx.fill();
+ ctx.fillStyle="#1a1a1a";
+ ctx.font="800 0.66px system-ui";
+ ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(n,0,0.03);
+ ctx.restore();
+}
+function shade(hex,amt){
+ const n=parseInt(hex.slice(1),16);
+ const f=v=>Math.max(0,Math.min(255,v+amt));
+ return "rgb("+f(n>>16)+","+f(n>>8&255)+","+f(n&255)+")";
+}
+/* mesa pré-renderizada uma vez (textura por código, arquivo leve) */
+let tableCache=null;
+function buildTable(){
+ const c=document.createElement("canvas");c.width=W;c.height=H;
+ const g=c.getContext("2d");
+ let seed=1234567;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
+ const rrect=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);
+  g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();};
+ // sombra da mesa no chão
+ g.save();g.shadowColor="rgba(0,0,0,.55)";g.shadowBlur=26;g.shadowOffsetY=12;
+ g.fillStyle="#2a1607";rrect(34,70,844,466,28);g.fill();g.restore();
+ // ---- madeira das tabelas: base + veio ao longo de cada lado + verniz ----
+ const woodBase=g.createLinearGradient(0,70,0,536);
+ woodBase.addColorStop(0,"#8a5527");woodBase.addColorStop(.45,"#6b3d16");
+ woodBase.addColorStop(.55,"#5d3411");woodBase.addColorStop(1,"#7d4b20");
+ g.fillStyle=woodBase;rrect(38,74,836,458,26);g.fill();
+ g.save();rrect(38,74,836,458,26);g.clip();
+ // veio horizontal (tabelas de cima/baixo)
+ for(let i=0;i<150;i++){
+  const y=74+rnd()*458,amp=1+rnd()*2.6,ph=rnd()*9;
+  g.strokeStyle=rnd()<0.5?"rgba(46,24,7,"+(0.10+rnd()*0.20)+")"
+                          :"rgba(214,154,92,"+(0.07+rnd()*0.15)+")";
+  g.lineWidth=0.7+rnd()*1.7;g.beginPath();
+  for(let x=38;x<=874;x+=26){const yy=y+Math.sin(x*0.012+ph)*amp;
+   x===38?g.moveTo(x,yy):g.lineTo(x,yy);}
+  g.stroke();
+ }
+ // veio vertical (laterais)
+ for(let i=0;i<70;i++){
+  const x=(rnd()<0.5?38+rnd()*40:834+rnd()*40),amp=1+rnd()*2.2,ph=rnd()*9;
+  g.strokeStyle="rgba(46,24,7,"+(0.10+rnd()*0.18)+")";
+  g.lineWidth=0.7+rnd()*1.5;g.beginPath();
+  for(let y=74;y<=532;y+=26){const xx=x+Math.sin(y*0.014+ph)*amp;
+   y===74?g.moveTo(xx,y):g.lineTo(xx,y);}
+  g.stroke();
+ }
+ // nós da madeira
+ for(let i=0;i<9;i++){
+  const x=70+rnd()*770,y=rnd()<0.5?84+rnd()*22:500+rnd()*22;
+  for(let k=4;k>0;k--){g.strokeStyle="rgba(40,20,5,"+(0.10+0.05*k)+")";
+   g.lineWidth=1.1;g.beginPath();g.ellipse(x,y,k*3.4,k*1.7,0.2,0,7);g.stroke();}
+ }
+ // brilho de verniz
+ const sheen=g.createLinearGradient(0,70,0,190);
+ sheen.addColorStop(0,"rgba(255,225,170,.20)");sheen.addColorStop(1,"rgba(255,225,170,0)");
+ g.fillStyle=sheen;g.fillRect(38,74,836,120);
+ const sheen2=g.createLinearGradient(0,532,0,440);
+ sheen2.addColorStop(0,"rgba(255,210,150,.10)");sheen2.addColorStop(1,"rgba(255,210,150,0)");
+ g.fillStyle=sheen2;g.fillRect(38,440,836,92);
+ g.restore();
+ g.strokeStyle="#2e1a06";g.lineWidth=3;rrect(38,74,836,458,26);g.stroke();
+ g.strokeStyle="rgba(255,220,160,.28)";g.lineWidth=1.4;rrect(42,78,828,450,23);g.stroke();
+ // ---- pano: feltro com tecido fino, variação de tom e vinheta ----
+ const felt=g.createRadialGradient(456,296,70,456,302,580);
+ felt.addColorStop(0,"#219653");felt.addColorStop(.62,"#177a41");felt.addColorStop(1,"#0d5a2e");
+ g.fillStyle=felt;g.fillRect(FL-16,FT-16,FR-FL+32,FB-FT+32);
+ g.save();g.beginPath();g.rect(FL-16,FT-16,FR-FL+32,FB-FT+32);g.clip();
+ // trama do tecido (linhas finas nos dois sentidos)
+ g.lineWidth=1;
+ for(let x=FL-16;x<FR+16;x+=3){g.strokeStyle=(x/3)%2?"rgba(255,255,255,.013)":"rgba(0,0,0,.016)";
+  g.beginPath();g.moveTo(x,FT-16);g.lineTo(x,FB+16);g.stroke();}
+ for(let y=FT-16;y<FB+16;y+=3){g.strokeStyle=(y/3)%2?"rgba(255,255,255,.010)":"rgba(0,0,0,.014)";
+  g.beginPath();g.moveTo(FL-16,y);g.lineTo(FR+16,y);g.stroke();}
+ // fibra do feltro: pontinhos claros/escuros
+ for(let i=0;i<9000;i++){
+  const x=FL-16+rnd()*(FR-FL+32),y=FT-16+rnd()*(FB-FT+32);
+  g.fillStyle=rnd()<0.5?"rgba(190,255,210,"+(0.03+rnd()*0.07)+")"
+                        :"rgba(0,40,18,"+(0.04+rnd()*0.08)+")";
+  g.fillRect(x,y,1.4,1.4);
+ }
+ // manchas suaves de uso
+ for(let i=0;i<26;i++){
+  const x=FL+rnd()*(FR-FL),y=FT+rnd()*(FB-FT),r=36+rnd()*110;
+  const m=g.createRadialGradient(x,y,2,x,y,r);
+  const lite=rnd()<0.5;
+  m.addColorStop(0,lite?"rgba(220,255,225,.05)":"rgba(0,45,20,.07)");
+  m.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=m;
+  g.beginPath();g.arc(x,y,r,0,7);g.fill();
+ }
+ g.restore();
+ // marcações de mesa real, discretas: linha de cabeceira, "D", pontos
+ g.strokeStyle="rgba(255,255,255,.20)";g.lineWidth=2;
+ g.beginPath();g.moveTo(FL+190,FT+4);g.lineTo(FL+190,FB-4);g.stroke();
+ g.beginPath();g.arc(FL+190,(FT+FB)/2,58,-Math.PI/2,Math.PI/2);g.stroke();
+ g.fillStyle="rgba(255,255,255,.38)";
+ for(const px of[FL+190,(FL+FR)/2,FR-210]){
+  g.beginPath();g.arc(px,(FT+FB)/2,3.4,0,7);g.fill();}
+ // ---- tabelas de borracha forradas: chanfro, sombra no pano, luz na borda ----
+ const cush=(x,y,w,h,vertical,flip)=>{
+  const gr=vertical?g.createLinearGradient(x,0,x+w,0):g.createLinearGradient(0,y,0,y+h);
+  const stops=flip?[[0,"#0a4d27"],[.55,"#116b38"],[1,"#1c8a4b"]]
+                  :[[0,"#1c8a4b"],[.45,"#116b38"],[1,"#0a4d27"]];
+  for(const [o,col] of stops)gr.addColorStop(o,col);
+  g.fillStyle=gr;g.fillRect(x,y,w,h);
+  g.fillStyle="rgba(255,255,255,.16)";
+  if(vertical)g.fillRect(flip?x+w-2:x,y,2,h);else g.fillRect(x,flip?y+h-2:y,w,2);
+ };
+ cush(FL-16,FT-16,FR-FL+32,16,false,false);
+ cush(FL-16,FB,FR-FL+32,16,false,true);
+ cush(FL-16,FT,16,FB-FT,true,false);
+ cush(FR,FT,16,FB-FT,true,true);
+ // sombra interna das tabelas sobre o pano
+ const sh=(x,y,w,h,horiz,flip)=>{
+  const gr=horiz?g.createLinearGradient(0,y,0,y+h):g.createLinearGradient(x,0,x+w,0);
+  gr.addColorStop(flip?1:0,"rgba(0,0,0,.34)");gr.addColorStop(flip?0:1,"rgba(0,0,0,0)");
+  g.fillStyle=gr;g.fillRect(x,y,w,h);};
+ sh(FL,FT,FR-FL,17,true,false);sh(FL,FB-17,FR-FL,17,true,true);
+ sh(FL,FT,17,FB-FT,false,false);sh(FR-17,FT,17,FB-FT,false,true);
+ // vinheta suave do pano
+ const vin=g.createRadialGradient(456,302,250,456,302,560);
+ vin.addColorStop(0,"rgba(0,0,0,0)");vin.addColorStop(1,"rgba(0,25,10,.30)");
+ g.fillStyle=vin;g.fillRect(FL,FT,FR-FL,FB-FT);
+ // ---- diamantes de madrepérola incrustados ----
+ const dia=(x,y)=>{
+  g.save();g.translate(x,y);g.rotate(Math.PI/4);
+  g.fillStyle="rgba(0,0,0,.45)";g.fillRect(-4.4,-3.4,9.4,9.4);
+  const dg=g.createLinearGradient(-5,-5,5,5);
+  dg.addColorStop(0,"#fff8e6");dg.addColorStop(.55,"#e8d5a8");dg.addColorStop(1,"#b3924f");
+  g.fillStyle=dg;g.fillRect(-4.6,-4.6,9.2,9.2);
+  g.fillStyle="rgba(255,255,255,.75)";g.fillRect(-4.6,-4.6,4.4,4.4);
+  g.restore();};
+ for(let i=1;i<8;i++){if(i===4)continue;const x=FL+(FR-FL)*i/8;dia(x,FT-27);dia(x,FB+27);}
+ for(let i=1;i<4;i++){const y=FT+(FB-FT)*i/4;dia(FL-27,y);dia(FR+27,y);}
+ // ---- caçapas: couro, aro, profundidade e rede ----
+ for(const p of POCKETS){
+  g.fillStyle="rgba(0,0,0,.5)";g.beginPath();g.arc(p.x+2,p.y+4,p.r+7,0,7);g.fill();
+  const leather=g.createRadialGradient(p.x-p.r*0.4,p.y-p.r*0.5,3,p.x,p.y,p.r+8);
+  leather.addColorStop(0,"#7a4b26");leather.addColorStop(.7,"#4c2c13");leather.addColorStop(1,"#2c1808");
+  g.fillStyle=leather;g.beginPath();g.arc(p.x,p.y,p.r+7,0,7);g.fill();
+  g.strokeStyle="rgba(240,200,140,.5)";g.lineWidth=1.6; // costura do couro
+  g.setLineDash([4,3]);g.beginPath();g.arc(p.x,p.y,p.r+4.5,0,7);g.stroke();g.setLineDash([]);
+  const hole=g.createRadialGradient(p.x,p.y-p.r*0.25,2,p.x,p.y,p.r+1);
+  hole.addColorStop(0,"#1a1a1a");hole.addColorStop(.55,"#050505");hole.addColorStop(1,"#000");
+  g.fillStyle=hole;g.beginPath();g.arc(p.x,p.y,p.r+1,0,7);g.fill();
+  g.save();g.beginPath();g.arc(p.x,p.y,p.r-1,0,7);g.clip(); // rede no fundo
+  g.strokeStyle="rgba(210,190,150,.20)";g.lineWidth=1.2;
+  for(let k=-3;k<=3;k++){
+   g.beginPath();g.moveTo(p.x+k*7-p.r,p.y+p.r*0.25);g.lineTo(p.x+k*7+p.r*0.4,p.y+p.r);g.stroke();
+   g.beginPath();g.moveTo(p.x+k*7+p.r,p.y+p.r*0.25);g.lineTo(p.x+k*7-p.r*0.4,p.y+p.r);g.stroke();}
+  const depth=g.createLinearGradient(0,p.y-p.r,0,p.y+p.r);
+  depth.addColorStop(0,"rgba(0,0,0,.65)");depth.addColorStop(.55,"rgba(0,0,0,0)");
+  g.fillStyle=depth;g.fillRect(p.x-p.r,p.y-p.r,p.r*2,p.r*2);
+  g.restore();
+  g.strokeStyle="rgba(255,225,175,.35)";g.lineWidth=1.6; // luz no aro
+  g.beginPath();g.arc(p.x,p.y,p.r+6.4,Math.PI*1.05,Math.PI*1.75);g.stroke();
+ }
+ return c;
+}
+function drawTable(){
+ if(!tableCache)tableCache=buildTable();
+ ctx.drawImage(tableCache,0,0);
+}
+
+function aimGuide(angle){
+ const c=cue(),dx=Math.cos(angle),dy=Math.sin(angle);
+ let best=null,bestT=1e9;
+ for(const b of balls){
+  if(b.n===0||!b.active)continue;
+  const ox=b.x-c.x,oy=b.y-c.y,t=ox*dx+oy*dy;
+  if(t<=0)continue;
+  const perp=Math.abs(ox*dy-oy*dx);
+  if(perp<2*R){
+   const th=t-Math.sqrt(4*R*R-perp*perp);
+   if(th<bestT){bestT=th;best=b;}
+  }
+ }
+ // parede
+ let wallT=1e9;
+ if(dx>0)wallT=Math.min(wallT,(FR-R-c.x)/dx);
+ if(dx<0)wallT=Math.min(wallT,(FL+R-c.x)/dx);
+ if(dy>0)wallT=Math.min(wallT,(FB-R-c.y)/dy);
+ if(dy<0)wallT=Math.min(wallT,(FT+R-c.y)/dy);
+ return{ball:best,t:Math.min(bestT,wallT),dx,dy};
+}
+function drawAim(angle,ghost){
+ const c=cue();if(!c.active)return;
+ const g=aimGuide(angle);
+ const gx=c.x+g.dx*g.t,gy=c.y+g.dy*g.t;
+ ctx.save();
+ ctx.strokeStyle=ghost?"rgba(255,255,255,.35)":"rgba(255,255,255,.85)";
+ ctx.lineWidth=2;ctx.setLineDash([7,7]);
+ ctx.beginPath();ctx.moveTo(c.x+g.dx*(R+3),c.y+g.dy*(R+3));ctx.lineTo(gx,gy);ctx.stroke();
+ ctx.setLineDash([]);
+ if(g.ball){
+  ctx.strokeStyle=ghost?"rgba(255,255,255,.3)":"rgba(255,255,255,.9)";
+  ctx.beginPath();ctx.arc(gx,gy,R,0,7);ctx.stroke();
+  // direção da bola alvo
+  let tx=g.ball.x-gx,ty=g.ball.y-gy;const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
+  ctx.strokeStyle="rgba(245,197,66,.95)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(g.ball.x,g.ball.y);
+  ctx.lineTo(g.ball.x+tx*64,g.ball.y+ty*64);ctx.stroke();
+  // desvio da branca (tangente)
+  const dot=g.dx*tx+g.dy*ty;
+  let cx2=g.dx-dot*tx,cy2=g.dy-dot*ty;const cl=Math.hypot(cx2,cy2);
+  if(cl>0.08){cx2/=cl;cy2/=cl;
+   ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+cx2*44*cl,gy+cy2*44*cl);ctx.stroke();}
+ }
+ // taco completo atrás da branca, alinhado com a mira
+ let gap=R+12+power*82; // recua conforme puxa a força
+ if(strikeAnim&&!ghost){
+  const t=Math.min(1,strikeAnim.t);
+  gap=(R+12+strikeAnim.power*82)*(1-t*t)+(R-1)*t*t; // avanço rápido até encostar
+ }
+ drawCueStick(c.x,c.y,g.dx,g.dy,gap,ghost);
+ ctx.restore();
+}
+function drawCueStick(cx,cy,dx,dy,gap,ghost){
+ // taco profissional completo. Comprimento em proporção real: taco de
+ // ~1,45m numa mesa de ~2,5m = 58% do comprimento do campo (760px -> 441px)
+ const CUE_LEN=(FR-FL)*0.58;
+ const tipX=cx-dx*gap,tipY=cy-dy*gap;
+ let avail=1e9;
+ if(dx>0.01)avail=Math.min(avail,tipX/dx);
+ if(dx<-0.01)avail=Math.min(avail,(W-tipX)/(-dx));
+ if(dy>0.01)avail=Math.min(avail,tipY/dy);
+ if(dy<-0.01)avail=Math.min(avail,(H-tipY)/(-dy));
+ // perto da tabela encurta por perspectiva e eleva, mas aparece INTEIRO
+ const len=Math.min(CUE_LEN,Math.max(105,avail-22)); // butt nunca cortado na borda
+ const lift=Math.max(0,Math.min(30,(CUE_LEN-len)*0.14));
+ const px=-dy,py=dx;
+ const buttX=tipX-dx*len+px*lift*0.35,buttY=tipY-dy*len-py*lift*0.35-lift*0.55;
+ const P=t=>({x:tipX+(buttX-tipX)*t,y:tipY+(buttY-tipY)*t});
+ const halfW=t=>2.9+5.0*t; // ponteira fina -> butt grosso, taper realista
+ function segPath(t0,t1){
+  const a=P(t0),b=P(t1),wa=halfW(t0),wb=halfW(t1);
+  ctx.beginPath();
+  ctx.moveTo(a.x+px*wa,a.y+py*wa);ctx.lineTo(b.x+px*wb,b.y+py*wb);
+  ctx.lineTo(b.x-px*wb,b.y-py*wb);ctx.lineTo(a.x-px*wa,a.y-py*wa);
+  ctx.closePath();
+ }
+ function seg(t0,t1,fill){ctx.fillStyle=fill;segPath(t0,t1);ctx.fill();}
+ ctx.save();
+ if(ghost)ctx.globalAlpha=0.55;
+ // sombra suave deslocada
+ ctx.save();ctx.translate(7,11+lift*0.25);
+ ctx.fillStyle="rgba(0,0,0,.28)";segPath(0,1);ctx.fill();ctx.restore();
+ // ---- madeira clara: degradê cilíndrico + veio longitudinal ondulado ----
+ const mid=P(0.3),mw=halfW(0.3);
+ const wood=ctx.createLinearGradient(mid.x+px*mw,mid.y+py*mw,mid.x-px*mw,mid.y-py*mw);
+ wood.addColorStop(0,"#7c4c1e");wood.addColorStop(.30,"#dfae72");
+ wood.addColorStop(.52,"#f6e3ba");wood.addColorStop(.74,"#d9a763");wood.addColorStop(1,"#6e421a");
+ seg(0.045,0.56,wood);
+ ctx.save();segPath(0.045,0.56);ctx.clip();
+ let seed=987654;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
+ for(let i=0;i<26;i++){ // veios seguindo o taco, com ondulação e nós raros
+  const off=-0.92+rnd()*1.84,ph=rnd()*9,amp=0.10+rnd()*0.22;
+  ctx.strokeStyle=rnd()<0.62?"rgba(120,72,28,"+(0.16+rnd()*0.30)+")"
+                             :"rgba(255,240,205,"+(0.14+rnd()*0.22)+")";
+  ctx.lineWidth=0.6+rnd()*1.1;ctx.beginPath();
+  for(let t=0.05;t<=0.56;t+=0.045){
+   const p=P(t),o=(off+Math.sin(t*22+ph)*amp)*halfW(t);
+   const x=p.x+px*o,y=p.y+py*o;
+   t===0.05?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+ }
+ // brilho longitudinal no topo do cilindro
+ ctx.strokeStyle="rgba(255,250,230,.55)";ctx.lineWidth=1.6;ctx.beginPath();
+ for(let t=0.05;t<=0.56;t+=0.05){const p=P(t),o=-0.38*halfW(t);
+  const x=p.x+px*o,y=p.y+py*o;t===0.05?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+ ctx.stroke();
+ ctx.restore();
+ // contorno fino da madeira
+ ctx.strokeStyle="rgba(60,34,10,.55)";ctx.lineWidth=0.8;segPath(0.045,0.56);ctx.stroke();
+ // ---- anel decorativo na junção ----
+ seg(0.545,0.568,"#f3e2b8");seg(0.568,0.582,"#8a2b3a");seg(0.582,0.596,"#1c1c22");
+ // ---- empunhadura: couro escuro com treliça diagonal ----
+ const gm=P(0.75),gw=halfW(0.75);
+ const grip=ctx.createLinearGradient(gm.x+px*gw,gm.y+py*gw,gm.x-px*gw,gm.y-py*gw);
+ grip.addColorStop(0,"#0e0703");grip.addColorStop(.34,"#4a2a16");
+ grip.addColorStop(.55,"#66401f");grip.addColorStop(1,"#0a0502");
+ seg(0.596,0.925,grip);
+ ctx.save();segPath(0.596,0.925);ctx.clip();
+ ctx.lineWidth=1.15;
+ for(const dir of[1,-1]){ // treliça nos dois sentidos
+  ctx.strokeStyle=dir>0?"rgba(232,193,136,.34)":"rgba(0,0,0,.42)";
+  for(let t=0.60;t<0.95;t+=0.024){
+   const a=P(t),b=P(Math.min(0.925,t+0.030*dir<0.596?0.596:t+0.030));
+   ctx.beginPath();
+   ctx.moveTo(a.x+px*halfW(t),a.y+py*halfW(t));
+   ctx.lineTo(b.x-px*halfW(Math.min(0.925,t+0.030)),b.y-py*halfW(Math.min(0.925,t+0.030)));
+   ctx.stroke();
+  }
+ }
+ ctx.strokeStyle="rgba(255,240,210,.30)";ctx.lineWidth=1.5;ctx.beginPath();
+ for(let t=0.60;t<=0.925;t+=0.05){const p=P(t),o=-0.40*halfW(t);
+  const x=p.x+px*o,y=p.y+py*o;t===0.60?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+ ctx.stroke();
+ ctx.restore();
+ ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=0.8;segPath(0.596,0.925);ctx.stroke();
+ // ---- butt cap + borracha final ----
+ seg(0.925,0.972,"#23232c");seg(0.972,1,"#060606");
+ const bp=P(1);
+ ctx.fillStyle="#3a3a46";
+ ctx.beginPath();ctx.ellipse(bp.x,bp.y,halfW(1),halfW(1)*0.55,Math.atan2(dy,dx),0,7);ctx.fill();
+ // ---- virola + ponteira azul com textura de couro ----
+ seg(0.016,0.045,"#f6f2e6");
+ const tipGrad=ctx.createLinearGradient(tipX+px*3,tipY+py*3,tipX-px*3,tipY-py*3);
+ tipGrad.addColorStop(0,"#1d4e7e");tipGrad.addColorStop(.5,"#3d7fc0");tipGrad.addColorStop(1,"#173f68");
+ seg(0,0.016,tipGrad);
+ ctx.fillStyle="rgba(220,238,255,.5)";
+ for(let i=0;i<7;i++){const p=P(0.003+((i*37)%10)*0.0012),o=((i*53)%7-3)*0.7;
+  ctx.beginPath();ctx.arc(p.x+px*o,p.y+py*o,0.55,0,7);ctx.fill();}
+ const tp=P(0);
+ ctx.fillStyle="#4a90d9";
+ ctx.beginPath();ctx.ellipse(tp.x,tp.y,halfW(0),halfW(0)*0.6,Math.atan2(dy,dx),0,7);ctx.fill();
+ ctx.restore();
+}
+
+function drawHUD(){
+ ctx.textBaseline="middle";
+ if(mode==="solo"){
+  ctx.fillStyle="rgba(245,197,66,.92)";rr(44,12,300,52,12);ctx.fill();
+  ctx.fillStyle="#231a05";ctx.font="800 20px system-ui";ctx.textAlign="left";
+  ctx.fillText("🎱 Treino livre",58,29);
+  ctx.font="700 15px system-ui";
+  ctx.fillText("encaçapadas: "+soloCount+" de 15",58,50);
+  for(const b of SOLO_BTNS){
+   ctx.fillStyle="rgba(0,0,0,.55)";rr(b.x,b.y,b.w,b.h,12);ctx.fill();
+   ctx.strokeStyle="rgba(245,197,66,.8)";ctx.lineWidth=1.5;rr(b.x,b.y,b.w,b.h,12);ctx.stroke();
+   ctx.fillStyle="#fff";ctx.font="800 15px system-ui";ctx.textAlign="center";
+   ctx.fillText(b.label,b.x+b.w/2,b.y+b.h/2+1);
+  }
+ }else{
+ for(let p=0;p<2;p++){
+  const x=p===0?44:330,y=12,w=272,h=52;
+  const active=turn===p&&phase!=="over";
+  ctx.fillStyle=active?"rgba(245,197,66,.92)":"rgba(0,0,0,.45)";
+  rr(x,y,w,h,12);ctx.fill();
+  ctx.fillStyle=active?"#231a05":"#fff";
+  ctx.font="800 19px system-ui";ctx.textAlign="left";
+  let label="Jogador "+(p+1);
+  if(mode==="online"&&myPlayer===p)label+=" (você)";
+  if(groups[p])label+=" · "+(groups[p]==="solids"?"lisas":"listradas");
+  else label+=" · mesa aberta";
+  ctx.fillText(label,x+14,y+17);
+  // mini bolas restantes
+  const rem=groups[p]?remaining(p):[];
+  if(groups[p]&&rem.length===0){
+   drawBall(x+26,y+38,8,10);
+   ctx.fillStyle=active?"#231a05":"#f5c542";ctx.font="800 14px system-ui";
+   ctx.fillText("agora é a 8!",x+44,y+39);
+  }else{
+   rem.forEach((n,i)=>drawBall(x+24+i*30,y+38,n,10.5));
+   if(!groups[p]){ctx.font="600 13px system-ui";ctx.globalAlpha=.8;
+    ctx.fillText("primeira encaçapada define o grupo",x+14,y+39);ctx.globalAlpha=1;}
+  }
+ }
+ // mensagem / vez
+ ctx.fillStyle="rgba(0,0,0,.45)";rr(618,12,190,52,12);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="700 14.5px system-ui";ctx.textAlign="center";
+ wrapText(message,713,38,178,17);
+ }
+ // botões: efeito, ajuste fino, mudo
+ drawSpinButton(838,38);
+ ctx.fillStyle="rgba(0,0,0,.45)";
+ rr(868,14,38,48,10);ctx.fill();rr(910,14,38,48,10);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="800 20px system-ui";ctx.textAlign="center";
+ ctx.fillText("◀",887,39);ctx.fillText("▶",929,39);
+ // barra de força
+ const px=892,py=140,ph=296;
+ ctx.fillStyle="rgba(0,0,0,.5)";rr(px-8,py-34,56,ph+70,14);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="800 13px system-ui";
+ ctx.fillText("FORÇA",px+20,py-18);
+ ctx.fillStyle="rgba(255,255,255,.18)";rr(px,py,40,ph,10);ctx.fill();
+ const fh=ph*power;
+ const grad=ctx.createLinearGradient(0,py+ph,0,py);
+ grad.addColorStop(0,"#37d67a");grad.addColorStop(.6,"#f5c542");grad.addColorStop(1,"#e33");
+ ctx.fillStyle=grad;rr(px,py+ph-fh,40,fh,10);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="800 15px system-ui";
+ ctx.fillText("puxe ↓",px+20,py+ph+17);
+ ctx.fillText("solte",px+20,py+ph+34);
+ // mudo
+ ctx.font="19px system-ui";ctx.fillText(muted?"🔇":"🔊",px+20,py+ph+56);
+ // dica curta nas primeiras tacadas
+ if(shotsTaken<3&&phase==="aim"&&myTurn()){
+  ctx.fillStyle="rgba(0,0,0,.62)";rr(258,500,444,34,17);ctx.fill();
+  ctx.fillStyle="#ffe9a8";ctx.font="800 16px system-ui";ctx.textAlign="center";
+  ctx.fillText("arraste ← → pra girar a mira · puxe FORÇA ↓ e solte pra tacar",480,518);
+ }
+ if(mode==="online"){
+  ctx.fillStyle=connected?"#7be495":"#ff8a80";ctx.font="700 13px system-ui";
+  ctx.textAlign="left";
+  ctx.fillText((connected?"● conectado":"● sem conexão")+" · sala "+roomCode,44,66);
+ }
+}
+function wrapText(text,x,y,maxW,lh){
+ const words=String(text).split(" ");let line="",lines=[];
+ for(const w of words){
+  if(ctx.measureText(line+" "+w).width>maxW&&line){lines.push(line);line=w;}
+  else line=line?line+" "+w:w;
+ }
+ lines.push(line);
+ lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,x,y+(i-(Math.min(lines.length,3)-1)/2)*lh));
+}
+function drawSpinButton(x,y){
+ ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.arc(x,y,24,0,7);ctx.fill();
+ drawBall(x,y,0,17);
+ ctx.fillStyle="#e33";ctx.beginPath();
+ ctx.arc(x+spin.x*11,y-spin.y*11,4,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="700 10px system-ui";ctx.textAlign="center";
+ ctx.fillText("EFEITO",x,y+32);
+}
+function drawSpinPicker(){
+ const cx=480,cy=300,r=105;
+ ctx.fillStyle="rgba(0,0,0,.72)";rr(cx-r-46,cy-r-56,(r+46)*2,(r+56)*2-8,20);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="800 19px system-ui";ctx.textAlign="center";
+ ctx.fillText("onde o taco bate na branca",cx,cy-r-30);
+ drawBall(cx,cy,0,r);
+ ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);
+ ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
+ ctx.fillStyle="#e33";ctx.beginPath();
+ ctx.arc(cx+spin.x*r*0.72,cy-spin.y*r*0.72,13,0,7);ctx.fill();
+ ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();
+ ctx.fillStyle="#fff";ctx.font="700 14px system-ui";
+ ctx.fillText("alto = segue · baixo = puxa pra trás · lado = curva",cx,cy+r+30);
+}
+function draw(){
+ applyView();
+ drawTable();
+ const sorted=[...balls].sort((a,b)=>a.y-b.y);
+ for(const b of sorted)if(b.active)drawBall(b.x,b.y,b.n,R,b);
+ if(phase==="aim"&&mode!=="menu"){
+  if(myTurn())drawAim(aimAngle,false);
+  else if(remoteAim)drawAim(remoteAim.angle,true);
+ }
+ if(phase==="ballInHand"&&myTurn()){
+  const c=cue();
+  ctx.strokeStyle=validCuePos(c.x,c.y)?"#7be495":"#ff5252";
+  ctx.lineWidth=3;ctx.setLineDash([6,6]);
+  ctx.beginPath();ctx.arc(c.x,c.y,R+8,0,7);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#fff";ctx.font="800 17px system-ui";ctx.textAlign="center";
+  ctx.fillText("arraste a branca pra onde quiser",456,92);
+ }
+ if(mode!=="menu")drawHUD();
+ if(spinOpen)drawSpinPicker();
+}
+/* ============ controles ============ */
+let drag=null; // {kind:'aim'|'power'|'place'|'spin'|'fine',id,startX,startY,startAngle}
+function canPlay(){return mode!=="menu"&&myTurn()&&!strikeAnim&&(phase==="aim"||phase==="ballInHand");}
+cv.addEventListener("pointerdown",e=>{
+ audio();
+ const p=toLogical(e.clientX,e.clientY);
+ try{cv.setPointerCapture(e.pointerId);}catch(err){}
+ if(spinOpen){
+  const cx=480,cy=300,r=105;
+  if(Math.hypot(p.x-cx,p.y-cy)<=r+16){
+   spin.x=Math.max(-1,Math.min(1,(p.x-cx)/(r*0.72)));
+   spin.y=Math.max(-1,Math.min(1,-(p.y-cy)/(r*0.72)));
+   const m=Math.hypot(spin.x,spin.y);
+   if(m>1){spin.x/=m;spin.y/=m;}
+   drag={kind:"spin",id:e.pointerId};
+  }else spinOpen=false;
+  return;
+ }
+ if(mode==="solo"){
+  const b=SOLO_BTNS.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
+  if(b){soloAction(b.id);return;}
+ }
+ if(Math.hypot(p.x-838,p.y-38)<27){if(canPlay()&&phase==="aim")spinOpen=true;return;}
+ if(p.x>884&&p.x<948&&p.y>478&&p.y<532){muted=!muted;toast(muted?"🔇 som desligado":"🔊 som ligado");return;}
+ if(!canPlay())return;
+ if(p.x>=868&&p.x<=906&&p.y>=14&&p.y<=62){drag={kind:"fine",id:e.pointerId,dir:-1};aimAngle-=0.0035;return;}
+ if(p.x>=910&&p.x<=948&&p.y>=14&&p.y<=62){drag={kind:"fine",id:e.pointerId,dir:1};aimAngle+=0.0035;return;}
+ if(phase==="ballInHand"){
+  drag={kind:"place",id:e.pointerId};moveCueTo(p);return;
+ }
+ if(p.x>=878){ // zona da força
+  drag={kind:"power",id:e.pointerId,startY:p.y};power=0;return;
+ }
+ // mirar tipo volante: arrastar o dedo pra DIREITA na tela gira a mira no
+ // sentido horário (pra direita), pra ESQUERDA gira anti-horário — medido em
+ // pixels físicos da tela, não nas coordenadas lógicas (em retrato a mesa
+ // gira 90° e o eixo lógico fazia o arrasto parecer invertido/trocado)
+ drag={kind:"aim",id:e.pointerId,startClientX:e.clientX,startAngle:aimAngle};
+});
+cv.addEventListener("pointermove",e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const p=toLogical(e.clientX,e.clientY);
+ if(drag.kind==="aim"){
+  aimAngle=drag.startAngle+(e.clientX-drag.startClientX)*0.0032;
+  sendAimThrottled();
+ }else if(drag.kind==="power"){
+  power=Math.max(0,Math.min(1,(p.y-drag.startY)/230));
+ }else if(drag.kind==="place"){
+  moveCueTo(p);sendAimThrottled();
+ }else if(drag.kind==="spin"){
+  const cx=480,cy=300,r=105;
+  spin.x=Math.max(-1,Math.min(1,(p.x-cx)/(r*0.72)));
+  spin.y=Math.max(-1,Math.min(1,-(p.y-cy)/(r*0.72)));
+  const m=Math.hypot(spin.x,spin.y);if(m>1){spin.x/=m;spin.y/=m;}
+ }
+});
+function endDrag(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const kind=drag.kind;drag=null;
+ if(kind==="power"){
+  if(power>0.045&&phase==="aim"&&myTurn())doShoot();
+  else power=0;
+ }
+}
+cv.addEventListener("pointerup",endDrag);
+cv.addEventListener("pointercancel",endDrag);
+function moveCueTo(p){
+ const c=cue();
+ c.x=Math.max(FL+R,Math.min(FR-R,p.x));
+ c.y=Math.max(FT+R,Math.min(FB-R,p.y));
+}
+$("placeBtn").addEventListener("click",()=>{
+ if(phase!=="ballInHand"||!myTurn())return;
+ const c=cue();
+ if(!validCuePos(c.x,c.y)){toast("a branca tá encostando em outra bola");return;}
+ placing=false;phase="aim";$("placeBtn").classList.add("hidden");
+ message=mode==="solo"?"Treino livre · encaçapadas: "+soloCount
+        :"Vez do Jogador "+(turn+1)+" — bola na mão";
+ sendAimThrottled(true);
+});
+function doShoot(){
+ if(strikeAnim)return;
+ // taco avança rápido até encostar na branca; a bola só sai no contato
+ strikeAnim={t:0,angle:aimAngle,power,spin:{...spin},
+   cue:{x:cue().x,y:cue().y}};
+ power=0;
+}
+function finishStrike(){
+ const s=strikeAnim;strikeAnim=null;shotsTaken++;
+ shoot(s.angle,s.power,s.spin,null);
+ if(mode==="online")sendMsg({t:"shot",angle:s.angle,power:s.power,
+   spin:s.spin,cue:s.cue});
+}
+addEventListener("keydown",e=>{
+ if(e.key==="r"||e.key==="R"){if(mode==="local")newGame(1-breaker);else if(mode==="solo")startSolo();}
+ if(e.key==="m"||e.key==="M")muted=!muted;
+ if(!canPlay()||phase!=="aim")return;
+ if(e.key==="ArrowLeft")aimAngle-=0.004;
+ if(e.key==="ArrowRight")aimAngle+=0.004;
+});
+let toastTimer=null;
+function toast(t){
+ const el=$("toast");el.textContent=t;el.classList.remove("hidden");
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),2600);
+}
+
+/* ============ rede online: rota segura (443) + reserva ============ */
+/* Defeito dos testes anteriores: os brokers MQTT saem por portas
+   nao-padrao (8084/8081/8884) que operadora/rede movel bloqueia —
+   nos celulares reais a sala nunca era achada, nos dois sentidos.
+   Rota primaria agora e HTTPS/WSS padrao (porta 443), que operadora
+   nao bloqueia: servicos ntfy publicos gratuitos, sem conta
+   (publicar via POST, assinar via SSE, CORS aberto p/ arquivo local).
+   MQTT multi-broker fica de reserva. TODAS as rotas ao mesmo tempo,
+   dos dois lados, com dedup por id — nao importa por onde cada
+   celular conseguiu entrar, a sala existe em todas.
+   O WhatsApp carrega so o CONVITE (o codigo). */
+const NTFY_HOSTS=[
+ "https://ntfy.sh",
+ "https://ntfy.envs.net",
+ "https://push.adminforge.de",
+ "https://ntfy.hostux.net"];
+const BROKERS=[
+ "wss://broker.emqx.io:8084/mqtt",
+ "wss://broker-cn.emqx.io:8084/mqtt",
+ "wss://test.mosquitto.org:8081/mqtt"];
+const myId="p"+Math.random().toString(36).slice(2,10);
+let transports=[],netGen=0,netSeq=0,peerId=null;
+let pingTimer=null,lastSeen=0,helloTimer=null,presenceTimer=null;
+let hostSeenAt=0,sendQueue=[],lastReconnectTry=0,joinStartedAt=0;
+const seenSeq={},seenMids=new Set(),routeThrottle={};
+function anyReady(){return transports.some(t=>t.ready);}
+function readyCount(kind){return transports.filter(t=>t.ready&&(!kind||t.kind===kind)).length;}
+function diagText(){
+ const seg=readyCount("ntfy")>0?"rota segura ✓":"rota segura …";
+ const res=readyCount("mqtt")>0?"reserva ✓":"reserva …";
+ return seg+" · "+res;
+}
+function updateDiag(){
+ const d=diagText();
+ const a=$("menuDiag"),b=$("waitDiag");
+ if(a)a.textContent=d; if(b)b.textContent=d;
+}
+function genCode(){
+ const chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";
+ for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];
+ return s;
+}
+function extractCode(text){
+ if(!text)return "";
+ const up=String(text).toUpperCase();
+ const CLS="[ABCDEFGHJKMNPQRSTUVWXYZ23456789]";
+ // 1) logo depois de "codigo (da sala):" — mesmo colado na palavra seguinte
+ //    (colar no campo apaga as quebras de linha da mensagem do WhatsApp)
+ let m=up.match(new RegExp("C[OÓ]DIGO(?:\\s*DA\\s*SALA)?\\s*[:=]?\\s*("+CLS+"{6})"));
+ if(m)return m[1];
+ // 2) codigo solto com numero no meio (palavra comum nao tem numero)
+ m=up.match(new RegExp("\\b(?=[A-Z0-9]*\\d)("+CLS+"{6})"));
+ if(m)return m[1];
+ // 3) token solto de 6, fora palavras comuns da mensagem
+ const stop=["ENTRAR","SINUCA","JOGAR","CODIGO","WHATSAPP","ARQUIVO","MANDA","AMIGO"];
+ const toks=up.match(new RegExp("\\b"+CLS+"{6}\\b","g"))||[];
+ for(const t of toks)if(!stop.includes(t))return t;
+ m=up.match(new RegExp("\\b("+CLS+"{5})\\b"));
+ return m?m[1]:"";
+}
+function roomTopic(){return "sinuca-ireno-v3/"+roomCode+"/sala";}
+function ntfyTopic(){return "sinuca-ireno-v3-"+roomCode.toLowerCase()+"-sala";}
+function waText(){
+ const lines=["🎱 Vem jogar sinuca comigo!","Código da sala:  "+roomCode+"  "];
+ if(location.protocol==="http:"||location.protocol==="https:")
+  lines.push("Abre o jogo aqui: "+location.origin+location.pathname+"?sala="+roomCode);
+ else
+  lines.push("Abre o arquivo do jogo que eu te mandei, toca ENTRAR e digita o código.");
+ return lines.join("\n");
+}
+function waLink(){return "https://wa.me/?text="+encodeURIComponent(waText());}
+
+/* ---- cliente MQTT 3.1.1 minimo (CONNECT/SUBSCRIBE/PUBLISH/PING) ---- */
+function mqttEncLen(n){const o=[];do{let b=n%128;n=Math.floor(n/128);if(n>0)b|=0x80;o.push(b);}while(n>0);return o;}
+function mqttEncStr(s){const b=[...new TextEncoder().encode(s)];return [b.length>>8,b.length&255,...b];}
+function mqttPacket(type,flags,body){return new Uint8Array([type<<4|flags,...mqttEncLen(body.length),...body]);}
+class MiniMqtt{
+ constructor(url){
+  this.url=url;this.ws=null;this.buf=new Uint8Array(0);this.pid=0;
+  this.ready=false;this.closed=false;this.onMessage=null;this.onDrop=null;
+  this._connack=null;this._suback=null;this._pingTimer=null;
+ }
+ connect(timeoutMs){
+  return new Promise((resolve,reject)=>{
+   let done=false;
+   const fail=e=>{if(done)return;done=true;try{this.ws&&this.ws.close();}catch(_){}reject(e);};
+   const to=setTimeout(()=>fail(new Error("timeout")),timeoutMs);
+   try{this.ws=new WebSocket(this.url,["mqtt"]);}catch(e){clearTimeout(to);fail(e);return;}
+   this.ws.binaryType="arraybuffer";
+   this.ws.onopen=()=>{
+    this.ws.send(mqttPacket(1,0,[...mqttEncStr("MQTT"),4,0x02,0,45,
+     ...mqttEncStr("sinuca-"+myId+"-"+Math.random().toString(36).slice(2,7))]));
+   };
+   this.ws.onerror=()=>fail(new Error("erro de rede"));
+   this.ws.onclose=()=>{
+    const wasReady=this.ready;this.ready=false;clearInterval(this._pingTimer);
+    if(!done){clearTimeout(to);fail(new Error("fechou"));}
+    else if(wasReady&&!this.closed&&this.onDrop)this.onDrop();
+   };
+   this.ws.onmessage=e=>this._feed(new Uint8Array(e.data));
+   this._connack=rc=>{
+    if(rc!==0){clearTimeout(to);fail(new Error("broker recusou ("+rc+")"));return;}
+    clearTimeout(to);done=true;
+    this._pingTimer=setInterval(()=>{try{this.ws.send(mqttPacket(12,0,[]));}catch(_){}},20000);
+    resolve(this);
+   };
+  });
+ }
+ subscribe(topic){
+  return new Promise((resolve,reject)=>{
+   const to=setTimeout(()=>reject(new Error("sub timeout")),6000);
+   this._suback=()=>{clearTimeout(to);this.ready=true;resolve(this);};
+   const pid=++this.pid;
+   this.ws.send(mqttPacket(8,2,[pid>>8,pid&255,...mqttEncStr(topic),1]));
+  });
+ }
+ publish(topic,text,qos){
+  if(!this.ws||this.ws.readyState!==1)return false;
+  const body=[...mqttEncStr(topic)];
+  if(qos){const pid=++this.pid;body.push(pid>>8,pid&255);}
+  body.push(...new TextEncoder().encode(text));
+  try{this.ws.send(mqttPacket(3,qos?2:0,body));return true;}catch(e){return false;}
+ }
+ close(){this.closed=true;clearInterval(this._pingTimer);
+  try{this.ws&&this.ws.send(mqttPacket(14,0,[]));}catch(e){}
+  try{this.ws&&this.ws.close();}catch(e){}}
+ _feed(data){
+  const merged=new Uint8Array(this.buf.length+data.length);
+  merged.set(this.buf);merged.set(data,this.buf.length);this.buf=merged;
+  for(;;){
+   if(this.buf.length<2)return;
+   const type=this.buf[0]>>4,flags=this.buf[0]&15;
+   let mult=1,len=0,j=1;
+   while(j<this.buf.length){const b=this.buf[j++];len+=(b&127)*mult;mult*=128;if(!(b&128))break;}
+   if(j+len>this.buf.length)return;
+   const body=this.buf.slice(j,j+len);this.buf=this.buf.slice(j+len);
+   if(type===2){this._connack&&this._connack(body[1]);}
+   else if(type===9){this._suback&&this._suback();}
+   else if(type===3){
+    const qos=(flags>>1)&3,tl=(body[0]<<8)|body[1];
+    let off=2+tl,pid=0;
+    if(qos>0){pid=(body[off]<<8)|body[off+1];off+=2;}
+    const text=new TextDecoder().decode(body.slice(off));
+    if(qos===1){try{this.ws.send(mqttPacket(4,0,[pid>>8,pid&255]));}catch(e){}}
+    this.onMessage&&this.onMessage(text);
+   }
+  }
+ }
+}
+/* ---- transporte ntfy (HTTPS 443): POST publica, SSE assina ---- */
+class NtfyTransport{
+ constructor(host,topic){
+  this.kind="ntfy";this.host=host;this.topic=topic;
+  this.ready=false;this.closed=false;this.es=null;
+  this.lastId=null;this.pollTimer=null;this.polling=false;
+  this.onMessage=null;this.onReady=null;this.onDrop=null;
+  this.failCount=0;
+ }
+ start(){
+  if(this.closed)return;
+  const since=this.lastId?("?since="+encodeURIComponent(this.lastId))
+                         :("?since="+(Math.floor(Date.now()/1000)-5));
+  try{this.es=new EventSource(this.host+"/"+this.topic+"/sse"+since);}
+  catch(e){this._startPolling();return;}
+  this.es.onopen=()=>{
+   this.failCount=0;
+   if(!this.ready){this.ready=true;this.onReady&&this.onReady(this);}
+  };
+  this.es.onmessage=ev=>{
+   let env;try{env=JSON.parse(ev.data);}catch(e){return;}
+   if(env.id)this.lastId=env.id;
+   if(env.event!=="message"||!env.message)return;
+   this.onMessage&&this.onMessage(env.message);
+  };
+  this.es.onerror=()=>{
+   const was=this.ready;this.ready=false;
+   if(was&&this.onDrop)this.onDrop(this);
+   if(this.es&&this.es.readyState===2&&!this.closed){
+    // EventSource desistiu: tenta polling, depois recria o SSE
+    this._startPolling();
+    setTimeout(()=>{if(!this.closed)this.start();},8000);
+   }
+  };
+ }
+ _startPolling(){
+  if(this.polling||this.closed)return;this.polling=true;
+  const poll=async()=>{
+   if(this.closed)return;
+   try{
+    const since=this.lastId||(Math.floor(Date.now()/1000)-5);
+    const r=await fetch(this.host+"/"+this.topic+"/json?poll=1&since="+
+      encodeURIComponent(since));
+    if(r.ok){
+     const txt=await r.text();
+     if(!this.ready){this.ready=true;this.onReady&&this.onReady(this);}
+     for(const line of txt.split("\n")){
+      if(!line.trim())continue;
+      let env;try{env=JSON.parse(line);}catch(e){continue;}
+      if(env.id)this.lastId=env.id;
+      if(env.event==="message"&&env.message)
+       this.onMessage&&this.onMessage(env.message);
+     }
+    }
+   }catch(e){/* rede fora: tenta de novo no proximo ciclo */}
+   this.pollTimer=setTimeout(poll,3000);
+  };
+  poll();
+ }
+ publish(text){
+  // text/plain = requisicao simples, sem preflight, funciona de file://
+  fetch(this.host+"/"+this.topic,{method:"POST",
+   headers:{"Content-Type":"text/plain"},body:text})
+   .then(r=>{if(r.status===429)this.failCount++;})
+   .catch(()=>{});
+  return true;
+ }
+ close(){
+  this.closed=true;this.ready=false;
+  clearTimeout(this.pollTimer);
+  try{this.es&&this.es.close();}catch(e){}
+ }
+}
+/* ---- gerencia todas as rotas ao mesmo tempo ---- */
+function wireTransport(t,gen){
+ t.onMessage=text=>{
+  let m;try{m=JSON.parse(text);}catch(e){return;}
+  if(!m||m.from===myId)return;
+  onNetMessage(m);
+ };
+ t.onReady=()=>{
+  if(gen!==netGen)return;
+  updateDiag();flushQueue();
+  // anuncia na rota que acabou de abrir
+  if(mode==="online"){
+   if(isHost)sendMsg({t:"presence"});
+   else if(!connected)sendMsg({t:"hello",reconnect:joinStartedAt>0});
+   else sendMsg({t:"ping"});
+  }
+ };
+ t.onDrop=()=>{
+  if(gen!==netGen)return;
+  updateDiag();
+  scheduleReconnect(t,gen);
+ };
+ return t;
+}
+function scheduleReconnect(t,gen){
+ if(t._reconnectTimer)return;
+ t._reconnectTimer=setTimeout(()=>{
+  t._reconnectTimer=null;
+  if(gen!==netGen||mode!=="online")return;
+  if(t.kind==="mqtt")connectMqtt(t.idx,gen);
+  else if(!t.ready&&(!t.es||t.es.readyState===2))t.start();
+ },3500);
+}
+async function connectMqtt(idx,gen){
+ const client=new MiniMqtt(BROKERS[idx]);
+ client.kind="mqtt";client.idx=idx;
+ const old=transports.find(t=>t.kind==="mqtt"&&t.idx===idx);
+ if(old){old.close();transports=transports.filter(t=>t!==old);}
+ transports.push(client);
+ wireTransport(client,gen);
+ try{
+  await client.connect(8000);
+  await client.subscribe(roomTopic());
+ }catch(e){
+  client.ready=false;updateDiag();
+  if(gen===netGen&&mode==="online")scheduleReconnect(client,gen);
+  return client;
+ }
+ if(gen!==netGen){client.close();return client;}
+ client.onReady&&client.onReady(client);
+ return client;
+}
+function startAllTransports(gen){
+ // rota segura (443) primeiro, reserva MQTT junto — tudo simultaneo
+ for(const host of NTFY_HOSTS){
+  const t=new NtfyTransport(host,ntfyTopic());
+  transports.push(wireTransport(t,gen));
+  t.start();
+ }
+ for(let i=0;i<BROKERS.length;i++)connectMqtt(i,gen);
+ updateDiag();
+}
+function ensureTransports(){
+ if(mode!=="online")return;
+ const gen=netGen;
+ for(const t of transports){
+  if(t.ready)continue;
+  if(t.kind==="mqtt")scheduleReconnect(t,gen);
+  else if(!t.es||t.es.readyState===2)t.start();
+ }
+ // se alguma rota sumiu da lista, recria
+ if(!transports.some(t=>t.kind==="ntfy"))startAllTransports(gen);
+}
+function sendMsg(obj){
+ obj.from=myId;obj.seq=++netSeq;obj.mid=myId+"-"+netSeq;
+ const text=JSON.stringify(obj,(k,v)=>
+  typeof v==="number"?Math.round(v*1000)/1000:v);
+ const important=["shot","snapshot","welcome","rematch"].includes(obj.t);
+ let sent=false;
+ for(const t of transports){
+  if(!t.ready)continue;
+  if(t.kind==="ntfy"){
+   // servico publico tem limite de requisicoes: mira vai so na reserva,
+   // presenca/hello repetidos sao espacados na rota segura
+   if(obj.t==="aim")continue;
+   if(obj.t==="presence"||obj.t==="ping"||obj.t==="hello"){
+    const key=t.host+obj.t,now=Date.now();
+    const gap=obj.t==="hello"?6000:12000;
+    if(routeThrottle[key]&&now-routeThrottle[key]<gap)continue;
+    routeThrottle[key]=now;
+   }
+   t.publish(text);sent=true;
+  }else{
+   if(t.publish(roomTopic(),text,important||obj.t==="hello"?1:0))sent=true;
+  }
+ }
+ if(!sent&&(important||obj.t==="hello"))sendQueue.push(obj);
+}
+function flushQueue(){
+ if(!anyReady())return;
+ const q=sendQueue;sendQueue=[];
+ for(const obj of q){
+  const text=JSON.stringify(obj,(k,v)=>
+   typeof v==="number"?Math.round(v*1000)/1000:v);
+  for(const t of transports){
+   if(!t.ready)continue;
+   if(t.kind==="ntfy")t.publish(text);
+   else t.publish(roomTopic(),text,1);
+  }
+ }
+}
+function sendAimThrottled(force){
+ if(mode!=="online"||!connected)return;
+ const now=performance.now();
+ if(!force&&now-lastAimSent<110)return;
+ lastAimSent=now;const c=cue();
+ sendMsg({t:"aim",angle:aimAngle,cue:{x:c.x,y:c.y}});
+}
+function onNetMessage(m){
+ // a mesma mensagem chega por varias rotas: processa uma vez so
+ if(m.mid){
+  if(seenMids.has(m.mid))return;
+  seenMids.add(m.mid);
+  if(seenMids.size>600)seenMids.delete(seenMids.values().next().value);
+ }
+ lastSeen=Date.now();
+ if(peerId&&m.from!==peerId&&m.t!=="hello")return;
+ if(!connected&&peerId&&m.from===peerId&&m.t!=="hello"){
+  connected=true;toast("amigo voltou pra sala!");}
+ if(m.t==="presence"){hostSeenAt=Date.now();return;}
+ if(m.t==="ping")return;
+ if(["shot","snapshot","welcome","rematch"].includes(m.t)){
+  if(seenSeq[m.from]!==undefined&&m.seq<=seenSeq[m.from])return;
+  seenSeq[m.from]=m.seq;
+ }
+ if(m.t==="hello"){ // anfitriao recebe o amigo
+  if(!isHost)return;
+  const first=!connected;
+  connected=true;mode="online";peerId=m.from;
+  $("wait").classList.add("hidden");$("menu").classList.add("hidden");
+  if(first&&!m.reconnect)newGame(0);
+  sendMsg({t:"welcome",snap:snapshot()});
+  toast(first?"amigo entrou! você é o Jogador 1 e sai":"amigo voltou pra sala!");
+  return;
+ }
+ if(m.t==="welcome"){
+  const first=!connected;
+  connected=true;mode="online";peerId=m.from;
+  $("menu").classList.add("hidden");$("wait").classList.add("hidden");
+  applySnapshot(m.snap);
+  if(first)toast("conectado! você é o Jogador 2");
+  return;
+ }
+ if(m.t==="aim"){
+  remoteAim={angle:m.angle};
+  if(phase==="ballInHand"&&m.cue){cue().x=m.cue.x;cue().y=m.cue.y;cue().active=true;}
+  return;
+ }
+ if(m.t==="shot"){remoteAim=null;shoot(m.angle,m.power,m.spin,m.cue);return;}
+ if(m.t==="snapshot"){applySnapshot(m.snap);return;}
+ if(m.t==="rematch"){
+  if(isHost){newGame(1-breaker);sendMsg({t:"snapshot",snap:snapshot()});
+   toast("revanche! Jogador "+(turn+1)+" sai");}
+  return;
+ }
+}
+function startHeartbeat(){
+ clearInterval(pingTimer);clearInterval(presenceTimer);lastSeen=Date.now();
+ const beat=()=>sendMsg({t:isHost?"presence":"ping"});
+ beat();presenceTimer=setInterval(beat,3000);
+ pingTimer=setInterval(()=>{
+  if(connected&&Date.now()-lastSeen>15000)handleDrop();
+ },3000);
+}
+function stopNet(){
+ netGen++;clearInterval(pingTimer);clearInterval(presenceTimer);clearInterval(helloTimer);
+ for(const t of transports){clearTimeout(t._reconnectTimer);t.close();}
+ transports=[];sendQueue=[];updateDiag();
+}
+function handleDrop(){
+ if(mode!=="online")return;
+ const now=Date.now();
+ if(now-lastReconnectTry<10000)return;
+ lastReconnectTry=now;
+ connected=false;
+ toast("⚠️ conexão caiu — tentando reconectar na sala "+roomCode+"…");
+ ensureTransports();
+ if(isHost)sendMsg({t:"presence"});
+ else sendMsg({t:"hello",reconnect:true});
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState!=="visible"||mode!=="online")return;
+ // tela apagou/voltou: nao sai da sala, reanuncia e reconecta o que caiu
+ ensureTransports();
+ if(isHost){
+  sendMsg({t:"presence"});
+  if(connected&&(phase==="aim"||phase==="ballInHand"||phase==="over"))
+   sendMsg({t:"snapshot",snap:snapshot()});
+ }else if(!connected)sendMsg({t:"hello",reconnect:true});
+ else sendMsg({t:"ping"});
+});
+async function hostConnect(isReconnect){
+ const gen=netGen;
+ startAllTransports(gen);
+ startHeartbeat();
+ const deadline=Date.now()+15000;
+ while(gen===netGen&&!anyReady()&&Date.now()<deadline)
+  await new Promise(r=>setTimeout(r,250));
+ if(gen!==netGen)return;
+ updateDiag();
+ if(anyReady()){
+  if(!connected)
+   $("waitStatus").textContent="sala pronta! manda o código no WhatsApp e espera ele entrar…";
+  else if(isReconnect)toast("reconectado na sala "+roomCode);
+ }else{
+  $("waitStatus").textContent="não consegui abrir a sala — confere a internet e toca em tentar de novo";
+  $("btnRetryWait").classList.remove("hidden");
+ }
+}
+function createRoom(){
+ audio();stopNet();
+ roomCode=genCode();isHost=true;myPlayer=0;mode="online";connected=false;peerId=null;
+ joinStartedAt=0;
+ $("menu").classList.add("hidden");$("wait").classList.remove("hidden");
+ $("waitCode").textContent=roomCode;
+ $("btnRetryWait").classList.add("hidden");
+ $("waitStatus").textContent="criando sala…";
+ netGen++;hostConnect(false);
+}
+async function joinRoom(code,reconnect){
+ audio();
+ const extracted=extractCode(code)||String(code||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+ if(extracted.length<5){
+  $("menuStatus").textContent="digita ou cola o código que ele te mandou no WhatsApp";
+  return;
+ }
+ stopNet();
+ roomCode=extracted;isHost=false;myPlayer=1;mode="online";
+ if(!reconnect)connected=false;
+ $("btnRetryJoin").classList.add("hidden");
+ const gen=++netGen;
+ joinStartedAt=Date.now();
+ startAllTransports(gen);
+ startHeartbeat();hostSeenAt=0;
+ const sayHello=()=>sendMsg({t:"hello",reconnect:!!reconnect});
+ sayHello();clearInterval(helloTimer);helloTimer=setInterval(sayHello,1500);
+ const deadline=Date.now()+32000; // rede movel lenta: paciencia de ~30s
+ while(gen===netGen&&!connected&&Date.now()<deadline){
+  const left=Math.max(0,Math.round((deadline-Date.now())/1000));
+  $("menuStatus").textContent=hostSeenAt&&Date.now()-hostSeenAt<8000
+   ?"achei a sala "+roomCode+" — entrando…"
+   :"procurando a sala "+roomCode+"… ("+left+"s)";
+  updateDiag();
+  await new Promise(r=>setTimeout(r,500));
+ }
+ clearInterval(helloTimer);
+ if(connected||gen!==netGen)return;
+ const diag=diagText();
+ stopNet();mode="menu";
+ $("menu").classList.remove("hidden");
+ $("menuStatus").textContent="não achei a sala "+roomCode+
+  " — confere se o código tá certo e se ele ainda está esperando na sala";
+ $("menuDiag").textContent=diag+" · sem resposta da sala";
+ $("btnRetryJoin").classList.remove("hidden");
+}
+$("btnWhats").addEventListener("click",()=>{
+ const url=waLink();
+ const w=window.open(url,"_blank");
+ if(!w)location.href=url;
+});
+$("btnRetryWait").addEventListener("click",()=>{
+ $("btnRetryWait").classList.add("hidden");
+ $("waitStatus").textContent="criando sala…";
+ stopNet();mode="online";netGen++;hostConnect(false);
+});
+$("btnRetryJoin").addEventListener("click",()=>joinRoom(roomCode));
+
+$("btnSolo").addEventListener("click",()=>{audio();startSolo();toast("treino livre — sem vez, sem falta, atire à vontade");});
+$("btnCreate").addEventListener("click",createRoom);
+$("btnJoin").addEventListener("click",()=>joinRoom($("codeInput").value));
+$("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom($("codeInput").value);});
+$("btnLocal").addEventListener("click",()=>{
+ mode="local";myPlayer=null;$("menu").classList.add("hidden");newGame(0);
+ toast("2 jogadores no mesmo celular — revezem a vez");
+});
+$("btnCancelWait").addEventListener("click",()=>location.reload());
+$("btnCopy").addEventListener("click",async()=>{
+ const link=location.origin!=="null"&&location.protocol.startsWith("http")
+  ?location.origin+location.pathname+"?sala="+roomCode
+  :"código da sala: "+roomCode;
+ try{await navigator.clipboard.writeText(link);toast("link copiado! manda pro amigo 📋");}
+ catch(e){toast(link);}
+ if(navigator.share){try{await navigator.share({title:"Sinuca",text:"Entra na minha sala de sinuca: "+link});}catch(e){}}
+});
+$("btnRematch").addEventListener("click",()=>{
+ if(mode==="online"){
+  if(isHost){newGame(1-breaker);sendMsg({t:"snapshot",snap:snapshot()});}
+  else{$("overStatus").textContent="pedindo revanche…";sendMsg({t:"rematch"});}
+ }else newGame(1-breaker);
+});
+$("btnMenu2").addEventListener("click",()=>location.reload());
+
+/* ============ autoteste de física (?autoteste=1) ============ */
+function simSeconds(sec){const n=Math.round(sec*480);for(let i=0;i<n;i++)substep(1/480);}
+function onlyBalls(list){
+ balls=list.map(b=>({n:b.n,x:b.x,y:b.y,vx:b.vx||0,vy:b.vy||0,active:true}));
+ phase="rolling";shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:0,clearedBefore:false};
+ cueSpin={x:0,y:0};spinApplied=true;
+}
+function runPhysicsTests(){
+ muted=true;const out=[];const spd=b=>Math.hypot(b.vx,b.vy);
+ // 1 tiro reto: transferência
+ onlyBalls([{n:0,x:300,y:302,vx:600},{n:1,x:500,y:302}]);
+ let guard=0;while(balls[1].vx===0&&guard++<480)substep(1/480);
+ out.push("reto: branca antes ~"+Math.round(600-FRICTION*guard/480)+"px/s, depois branca="+Math.round(spd(balls[0]))+" alvo="+Math.round(spd(balls[1])));
+ // 2 corte meia-bola: ângulo entre as saídas
+ onlyBalls([{n:0,x:300,y:302,vx:600},{n:1,x:500,y:302+R}]);
+ guard=0;while(balls[1].vx===0&&balls[1].vy===0&&guard++<480)substep(1/480);
+ const a1=Math.atan2(balls[0].vy,balls[0].vx),a2=Math.atan2(balls[1].vy,balls[1].vx);
+ out.push("corte: angulo entre saidas="+Math.round(Math.abs(a1-a2)*180/Math.PI)+" graus, branca="+Math.round(spd(balls[0]))+" alvo="+Math.round(spd(balls[1])));
+ // 3 tabela perde força
+ onlyBalls([{n:1,x:200,y:302,vx:-600}]);
+ guard=0;while(balls[0].vx<0&&guard++<480)substep(1/480);
+ out.push("tabela: bateu ~"+Math.round(600-FRICTION*guard/480)+" voltou "+Math.round(balls[0].vx)+"px/s");
+ // 4 atrito para
+ onlyBalls([{n:1,x:120,y:302,vx:600}]);
+ let t=0,dist=0,px=balls[0].x,py=balls[0].y;
+ while(spd(balls[0])>0&&t<10){substep(1/480);t+=1/480;
+  dist+=Math.hypot(balls[0].x-px,balls[0].y-py);px=balls[0].x;py=balls[0].y;}
+ out.push("atrito: 600px/s parou em "+t.toFixed(2)+"s apos rolar "+Math.round(dist)+"px");
+ // 5 caçapa captura / rápida na quina escapa
+ onlyBalls([{n:1,x:FL+90,y:FT+90,vx:-283,vy:-283}]);
+ simSeconds(0.6);
+ out.push("cacapa: bola a 400px/s no canto caiu="+(balls[0].active?"NAO":"SIM"));
+ onlyBalls([{n:1,x:FL+130,y:FT+22,vx:-1400,vy:-30}]);
+ simSeconds(0.35);
+ out.push("quina: bola a ~1400px/s raspando a boca caiu="+(balls[0].active?"NAO (bateu e saiu)":"SIM"));
+ // 6 efeito baixo puxa pra trás / alto segue
+ onlyBalls([{n:0,x:350,y:302},{n:1,x:470,y:302}]);
+ phase="aim";turn=0;groups=[null,null];
+ shoot(0,0.45,{x:0,y:-1},null);
+ guard=0;while(shotInfo&&shotInfo.firstHit===null&&guard++<480)substep(1/480);
+ simSeconds(0.25);
+ out.push("efeito baixo: branca vx apos contato="+Math.round(balls[0].vx)+"px/s (negativo=puxou pra tras)");
+ onlyBalls([{n:0,x:350,y:302},{n:1,x:470,y:302}]);
+ phase="aim";shoot(0,0.45,{x:0,y:1},null);
+ guard=0;while(shotInfo&&shotInfo.firstHit===null&&guard++<480)substep(1/480);
+ simSeconds(0.25);
+ out.push("efeito alto: branca vx apos contato="+Math.round(balls[0].vx)+"px/s (positivo=seguiu)");
+ // 7 saída espalha o triângulo
+ rack();phase="aim";turn=0;groups=[null,null];
+ const before=balls.map(b=>({x:b.x,y:b.y}));
+ shoot(0,1,{x:0,y:0},null);
+ simSeconds(8);
+ const moved=balls.filter((b,i)=>b.n>0&&(!b.active||Math.hypot(b.x-before[i].x,b.y-before[i].y)>20)).length;
+ const pocketed=balls.filter(b=>b.n>0&&!b.active).length;
+ out.push("saida forca maxima: "+moved+"/15 bolas espalharam, "+pocketed+" encaçapada(s), branca ativa="+balls[0].active);
+ return out;
+}
+if(new URLSearchParams(location.search).get("autoteste")==="1"){
+ const lines=runPhysicsTests();
+ document.body.innerHTML="<pre id='resultado' style='color:#fff;font-size:16px;padding:20px'>"+
+  lines.join("\n")+"</pre>";
+ throw new Error("autoteste concluido");
+}
+
+/* ============ loop principal ============ */
+let lastT=performance.now();
+function frame(now){
+ const dt=Math.min(0.033,Math.max(0,(now-lastT)/1000));lastT=now;
+ if(drag&&drag.kind==="fine"&&canPlay()&&phase==="aim"){
+  aimAngle+=drag.dir*0.0016;sendAimThrottled();
+ }
+ if(strikeAnim){
+  strikeAnim.t+=dt/0.11; // ~110ms de avanço do taco
+  if(strikeAnim.t>=1)finishStrike();
+ }
+ if(phase==="rolling")stepPhysics(dt);
+ updateRolling();
+ draw();
+ requestAnimationFrame(frame);
+}
+rack();phase="menu";message="";
+const params=new URLSearchParams(location.search);
+if(params.get("sala")){
+ $("codeInput").value=params.get("sala").toUpperCase();
+ joinRoom(params.get("sala"));
+}
+if(params.get("teste")==="1"){mode="local";$("menu").classList.add("hidden");newGame(0);}
+if(params.get("solo")==="1")startSolo();
+requestAnimationFrame(frame);
+window.__sinuca={balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim}),
+ newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,
+ markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
+ createRoom,joinRoom,snapshot,applySnapshot,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
+ audioState:()=>({state:AC?AC.state:"none",unlocked:audioUnlocked,voices,
+  rollGain:rollGain?+rollGain.gain.value.toFixed(4):0,muted}),
+ unlockAudio,sfx,setMuted:v=>{muted=!!v;}};
+</script>
+</body>
+</html>
