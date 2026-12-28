@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Sinuca Online — versão 11</title>
+<title>Sinuca Online — versão 12</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
@@ -31,41 +31,44 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
 .status{font-size:14px;opacity:.92;min-height:20px;margin:8px 0 0}
 .small{font-size:12.5px;opacity:.75;line-height:1.45}
 .hidden{display:none!important}
-#placeBtn{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:9;padding:14px 26px;border:0;border-radius:999px;background:#f5c542;color:#231a05;font-size:17px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-#banner{position:fixed;top:0;left:0;right:0;z-index:8;padding:7px 10px 6px;text-align:center;background:rgba(6,26,15,.94);border-bottom:4px solid #888;pointer-events:none}
-#banner .who{font-size:21px;font-weight:900;letter-spacing:.5px;line-height:1.15}
-#banner .turn{font-size:19px;font-weight:900;line-height:1.2;color:#fff}
+#placeBtn{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9;padding:9px 18px;border:0;border-radius:999px;background:#f5c542;color:#231a05;font-size:14px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#banner{position:fixed;top:0;left:0;right:0;z-index:8;padding:3px 8px;text-align:center;background:rgba(6,26,15,.88);border-bottom:2px solid #888;pointer-events:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:12px;row-gap:0}
+#banner .who{font-size:13.5px;font-weight:900;letter-spacing:.3px;line-height:1.25}
+#banner .turn{font-size:13.5px;font-weight:900;line-height:1.25;color:#fff}
 #banner.mine .turn{color:#ffe259;animation:pulse .55s infinite alternate}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
-#banner .grp{font-size:14.5px;font-weight:700;line-height:1.35}
-#banner .msg{font-size:12.5px;opacity:.85;line-height:1.25}
-.mini{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;font-size:11px;font-weight:900;color:#111;background:#fff;border:2px solid rgba(0,0,0,.35);margin:1px 1px;vertical-align:middle}
-#powerWrap{position:fixed;right:8px;top:23vh;width:68px;height:52vh;min-height:250px;z-index:8;background:rgba(0,0,0,.58);border:2px solid rgba(255,255,255,.45);border-radius:16px;touch-action:none;display:flex;flex-direction:column;align-items:center;padding:8px 6px;user-select:none;-webkit-user-select:none}
-#powerWrap .plabel{font-size:14px;font-weight:900;letter-spacing:1px}
-#powerTrack{flex:1;width:40px;background:rgba(255,255,255,.20);border-radius:10px;position:relative;overflow:hidden;margin:7px 0}
+#banner .grp{font-size:11.5px;font-weight:700;line-height:1.25}
+#banner .msg{font-size:10.5px;opacity:.8;line-height:1.25}
+.mini{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;font-size:9px;font-weight:900;color:#111;background:#fff;border:2px solid rgba(0,0,0,.35);margin:1px 1px;vertical-align:middle}
+#powerWrap{position:fixed;right:4px;top:56px;width:40px;height:52vh;min-height:230px;z-index:8;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.35);border-radius:12px;touch-action:none;display:flex;flex-direction:column;align-items:center;padding:5px 3px;user-select:none;-webkit-user-select:none}
+#powerWrap:before{content:"";position:absolute;inset:-4px -2px -4px -18px}
+#powerWrap .plabel{font-size:9px;font-weight:900;letter-spacing:.5px}
+#powerTrack{flex:1;width:20px;background:rgba(255,255,255,.20);border-radius:8px;position:relative;overflow:hidden;margin:5px 0}
 #powerFill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(to top,#37d67a,#f5c542 60%,#e33)}
-#powerWrap .phint{font-size:12.5px;font-weight:800;text-align:center;line-height:1.25}
-#ctrls{position:fixed;left:8px;bottom:8px;z-index:8;display:flex;gap:8px;align-items:center}
-.ctl{min-width:58px;height:58px;padding:0 12px;border-radius:16px;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.62);color:#fff;font-size:23px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
-.ctl.small{font-size:13px;letter-spacing:.5px}
-#soloCtrls{position:fixed;left:8px;bottom:74px;z-index:8;display:flex;gap:6px;flex-wrap:nowrap;max-width:calc(100vw - 16px)}
-#soloCtrls .ctl{height:46px;font-size:12.5px;padding:0 9px;min-width:0;white-space:nowrap}
-#hint{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(0,0,0,.68);color:#ffe9a8;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:800;pointer-events:none;white-space:nowrap;max-width:96vw}
+#powerWrap .phint{font-size:9px;font-weight:800;text-align:center;line-height:1.2}
+#ctrls{position:fixed;left:4px;bottom:4px;z-index:8;display:flex;gap:5px;align-items:center}
+.ctl{width:40px;min-width:40px;height:40px;padding:0;border-radius:12px;border:1px solid rgba(255,255,255,.32);background:rgba(0,0,0,.42);color:#fff;font-size:16px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+.ctl.small{font-size:17px}
+#soloCtrls{position:fixed;left:4px;bottom:49px;z-index:8;display:flex;gap:5px;flex-wrap:nowrap}
+#soloCtrls .ctl{font-size:17px}
+#hint{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(0,0,0,.55);color:#ffe9a8;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800;pointer-events:none;white-space:nowrap;max-width:96vw}
 #spinModal{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 #spinBox{background:rgba(8,32,19,.96);border:2px solid #b98a4a;border-radius:18px;padding:16px;text-align:center}
 #spinBall{width:210px;height:210px;border-radius:50%;margin:10px auto;position:relative;touch-action:none;background:radial-gradient(circle at 35% 30%,#fff,#e8e8e8 55%,#b9b9b9);box-shadow:inset -14px -18px 34px rgba(0,0,0,.28)}
 #spinDot{position:absolute;width:28px;height:28px;border-radius:50%;background:#e33;border:3px solid #fff;transform:translate(-50%,-50%);left:50%;top:50%}
 @media (orientation:landscape){
- #banner{display:flex;align-items:center;justify-content:center;gap:16px;padding:5px 10px}
- #banner .who{font-size:19px}#banner .turn{font-size:18px}#banner .grp{font-size:14px}
+ #banner{flex-wrap:nowrap;padding:2px 8px}
  #banner .msg{display:none}
- #powerWrap{top:66px;height:calc(100vh - 86px);min-height:190px}
- #hint{bottom:14px}
- #soloCtrls{bottom:74px}
+ #powerWrap{top:36px;height:calc(100vh - 44px);min-height:180px}
+ #hint{bottom:6px}
+ #ctrls{flex-direction:column}
+ #soloCtrls{flex-direction:column;bottom:auto;top:82px}
+ #placeBtn{bottom:10px}
+ #toast{top:34px}
 }
-#btnFs{position:fixed;right:8px;top:142px;z-index:9;min-width:58px;height:52px;padding:0 10px;border-radius:16px;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.62);color:#fff;font-size:13px;font-weight:900;line-height:1.15;touch-action:none;user-select:none;-webkit-user-select:none}
-@media (orientation:landscape){#btnFs{left:8px;right:auto;top:58px}}
-#toast{position:fixed;left:50%;bottom:224px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.78);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center}
+#btnFs{position:fixed;right:4px;bottom:4px;z-index:9;width:40px;height:40px;padding:0;border-radius:12px;border:1px solid rgba(255,255,255,.32);background:rgba(0,0,0,.42);color:#fff;font-size:17px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+@media (orientation:landscape){#btnFs{left:4px;right:auto;top:36px}}
+#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:11;background:rgba(0,0,0,.72);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center}
 </style>
 </head>
 <body>
@@ -75,7 +78,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  <div class="panel">
   <h1>🎱 SINUCA</h1>
   <p class="sub">sinuca online, cada um no seu celular</p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 11</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 12</p>
   <button class="btn create" id="btnCreate">👥 CRIAR SALA E CONVIDAR</button>
   <div class="small">você cria a sala e manda o convite no WhatsApp.<br>Teu amigo só toca no link e já entra — sem digitar código, sem instalar nada.</div>
   <button class="btn" id="btnSolo" style="font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
@@ -103,7 +106,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <button class="btn whats" id="btnWhats">💬 MANDAR CONVITE NO WHATSAPP</button>
   <button class="btn alt" id="btnCopy">📋 COPIAR LINK</button>
   <div id="waitLink"></div>
-  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 11</p>
+  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 12</p>
   <button class="btn hidden" id="btnRetryWait">TENTAR DE NOVO</button>
   <p class="status" id="waitStatus">esperando ele entrar…</p>
   <p class="small" id="waitDiag"></p>
@@ -117,7 +120,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <p class="sub" style="font-size:19px;font-weight:800">entrando na sala do teu amigo…</p>
   <p class="status" id="joiningStatus">conectando…</p>
   <p class="small" id="joiningDiag"></p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 11</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 12</p>
   <button class="btn ghost" id="btnCancelJoin">cancelar</button>
  </div>
 </div>
@@ -132,11 +135,11 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  </div>
 </div>
 
-<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 11</b></div></div>
-<div id="powerWrap" class="hidden"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓<br>e solte</div></div>
-<div id="ctrls" class="hidden"><button class="ctl" id="btnFineL">◀</button><button class="ctl" id="btnFineR">▶</button><button class="ctl small" id="btnSpinCtl">EFEITO</button><button class="ctl" id="btnMuteCtl">🔊</button></div>
-<div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart">↻ RECOMEÇAR</button><button class="ctl" data-solo="back">BOLAS DE VOLTA</button><button class="ctl" data-solo="menu">VOLTAR</button></div>
-<button id="btnFs" class="hidden">⛶<br>TELA<br>CHEIA</button>
+<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 12</b></div></div>
+<div id="powerWrap" class="hidden" title="Força: puxe pra baixo e solte"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓</div></div>
+<div id="ctrls" class="hidden"><button class="ctl" id="btnFineL" title="Ajuste fino da mira ◀" aria-label="Ajuste fino da mira para a esquerda">◀</button><button class="ctl" id="btnFineR" title="Ajuste fino da mira ▶" aria-label="Ajuste fino da mira para a direita">▶</button><button class="ctl small" id="btnSpinCtl" title="Efeito: onde o taco bate na branca" aria-label="Efeito">◎</button><button class="ctl" id="btnMuteCtl" title="Som ligado/desligado" aria-label="Som">🔊</button></div>
+<div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart" title="Recomeçar" aria-label="Recomeçar">↻</button><button class="ctl" data-solo="back" title="Bolas de volta" aria-label="Bolas de volta">🎱</button><button class="ctl" data-solo="menu" title="Voltar ao menu" aria-label="Voltar ao menu">←</button></div>
+<button id="btnFs" class="hidden" title="Tela cheia" aria-label="Tela cheia">⛶</button>
 <div id="hint" class="hidden">arraste pra mirar · puxe FORÇA ↓ e solte!</div>
 <div id="spinModal" class="hidden"><div id="spinBox"><div style="font-weight:900;font-size:18px">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
@@ -169,12 +172,19 @@ function resize(){
  const dpr=Math.min(devicePixelRatio||1,2);
  cv.width=view.w*dpr;cv.height=view.h*dpr;view.dpr=dpr;
  view.portrait=view.h>view.w;
- // reserva espaco fisico pro banner de identidade (topo) e controles (embaixo):
- // a mesa gira em retrato, mas identidade/controles NUNCA giram
- const top=view.portrait?136:58,bottom=view.portrait?72:6;
- const availH=Math.max(200,view.h-top-bottom);
- view.scale=(view.portrait?Math.min(view.w/H,availH/W):Math.min(view.w/W,availH/H))*0.94;
- view.cx=view.w/2;view.cy=top+availH/2;
+ // MESA É A ESTRELA: escala pela moldura da mesa (836x458 lógicos, centro
+ // 480,303), não pelo quadro 960x540 — mesa no maior retângulo possível.
+ // Reservas mínimas: faixa fina no topo, trilho de força à direita (paisagem),
+ // fileira de ícones embaixo (retrato). Controles nunca giram nem cobrem a mesa.
+ if(view.portrait){
+  const top=48,bottom=92,right=42,availW=Math.max(200,view.w-right),availH=Math.max(200,view.h-top-bottom);
+  view.scale=Math.min(availW/458,availH/836)*0.99;
+  view.cx=availW/2;view.cy=top+availH/2;
+ }else{
+  const top=30,right=48,availW=Math.max(200,view.w-right),availH=Math.max(160,view.h-top-4);
+  view.scale=Math.min(availW/836,availH/458)*0.99;
+  view.cx=availW/2;view.cy=top+availH/2;
+ }
 }
 addEventListener("resize",resize);resize();
 function applyView(){
@@ -183,12 +193,12 @@ function applyView(){
  ctx.translate(view.cx,view.cy);
  if(view.portrait)ctx.rotate(Math.PI/2);
  ctx.scale(view.scale,view.scale);
- ctx.translate(-W/2,-H/2);
+ ctx.translate(-480,-303);
 }
 function toLogical(cx,cy){
  let x=cx-view.cx,y=cy-view.cy;
  if(view.portrait){const t=x;x=y;y=-t;}
- return {x:x/view.scale+W/2,y:y/view.scale+H/2};
+ return {x:x/view.scale+480,y:y/view.scale+303};
 }
 
 /* ============ estado do jogo ============ */
@@ -1051,7 +1061,7 @@ function syncDOM(){
  $("soloCtrls").classList.toggle("hidden",mode!=="solo");
  $("btnFs").classList.toggle("hidden",!inGame||!fsSupported());
  $("hint").classList.toggle("hidden",!(inGame&&shotsTaken<3&&phase==="aim"&&myTurn()));
- $("hint").style.bottom=mode==="solo"?"128px":"76px";
+ $("hint").style.bottom=view.portrait?(mode==="solo"?"96px":"52px"):"6px";
  if(!inGame){lastBannerKey="";return;}
  // barra de forca (DOM, sempre em pe): preenchimento direto
  const shownPower=myTurn()?power:(remoteAim&&Number.isFinite(remoteAim.power)?remoteAim.power:0);
@@ -1379,7 +1389,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v3/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v3-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=11&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=12&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["🎱 Vem jogar sinuca comigo!",
@@ -1867,7 +1877,7 @@ function fsSupported(){return !!(document.documentElement.requestFullscreen||doc
 function fsActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
 function fsSync(){
  const on=fsActive();
- $("btnFs").innerHTML=on?"⛶<br>SAIR<br>DA TELA":"⛶<br>TELA<br>CHEIA";
+ $("btnFs").textContent="⛶";$("btnFs").title=on?"Sair da tela cheia":"Tela cheia";
  $("btnFsMenu").textContent=on?"⛶ SAIR DA TELA CHEIA":"⛶ TELA CHEIA";
  if(!fsSupported()){$("btnFs").classList.add("hidden");$("btnFsMenu").classList.add("hidden");}
  resize();
@@ -1890,7 +1900,7 @@ document.addEventListener("webkitfullscreenchange",fsSync);
 addEventListener("orientationchange",()=>setTimeout(resize,60));
 fsSync();
 $("btnUpdate").addEventListener("click",()=>{
- const u=new URL(location.href);u.searchParams.set("v","10");
+ const u=new URL(location.href);u.searchParams.set("v","12");
  u.searchParams.delete("sala");
  u.searchParams.set("t",Date.now());location.replace(u.toString());
 });
