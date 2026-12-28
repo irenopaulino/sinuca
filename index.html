@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Sinuca no Cavalo (provisório)</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Sinuca no Cavalo — versão 9</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
@@ -65,6 +68,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  <div class="panel">
   <h1>🐢 SINUCA NO CAVALO 🐴</h1>
   <p class="sub">a tartaruga dá a cabeçada, a mesa é um cavalo — online, cada um no seu celular</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 9</p>
   <button class="btn" id="btnSolo" style="background:#f5c542;color:#231a05;font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
   <div class="small">treino livre, sem adversário — só testar a mesa e a física</div>
   <button class="btn" id="btnCreate">CRIAR SALA</button>
@@ -75,6 +79,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   </div>
   <div class="small">recebeu um código? digita aí e entra na sala dele</div>
   <button class="btn ghost" id="btnLocal">2 jogadores no mesmo celular (treino)</button>
+  <button class="btn ghost" id="btnUpdate">↻ ATUALIZAR VERSÃO</button>
   <p class="status" id="menuStatus"></p>
   <p class="small" id="menuDiag"></p>
   <button class="btn alt hidden" id="btnRetryJoin">TENTAR DE NOVO</button>
@@ -106,7 +111,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  </div>
 </div>
 
-<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg" id="bannerMsg"></div></div>
+<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 9</b></div></div>
 <div id="powerWrap" class="hidden"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓<br>e solte</div></div>
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL">◀</button><button class="ctl" id="btnFineR">▶</button><button class="ctl small" id="btnSpinCtl">EFEITO</button><button class="ctl" id="btnMuteCtl">🔊</button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart">↻ RECOMEÇAR</button><button class="ctl" data-solo="back">BOLAS DE VOLTA</button><button class="ctl" data-solo="menu">VOLTAR</button></div>
@@ -170,6 +175,7 @@ let soloCount=0,rackPos={};
 let myPlayer=null,isHost=false,roomCode="",connected=false;
 let shotInfo=null,winner=null,breaker=0,remoteAim=null,placing=false;
 let lastAimSent=0,shotsTaken=0,strikeAnim=null; // strikeAnim: avanço do taco ao soltar a força
+let stoppedSince=0,lastRollSent=0; // watchdog + rolamento ao vivo
 
 /* orientação 3D da bola (quaternion) pra marcação girar ao rolar.
    Coordenadas matemáticas: X direita, Y cima, Z pra fora da tela (pro jogador). */
@@ -608,11 +614,15 @@ function snapshot(){
   turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message,aimAngle};
 }
 function applySnapshot(s){
- for(const sb of s.balls){const b=balls.find(x=>x.n===sb.n);
-  if(b){b.x=sb.x;b.y=sb.y;b.active=sb.active;b.vx=0;b.vy=0;if(sb.rot!==undefined)b.rot=sb.rot;b.av=0;}}
- turn=s.turn;groups=s.groups;winner=s.winner;breaker=s.breaker;message=s.message;
- phase=s.phase;placing=phase==="ballInHand";spin={x:0,y:0};
- if(s.aimAngle!==undefined){aimAngle=s.aimAngle;remoteAim={angle:s.aimAngle};}
+ for(const sb of (s.balls||[])){const b=balls.find(x=>x.n===sb.n);
+  if(b&&Number.isFinite(sb.x)&&Number.isFinite(sb.y)){b.x=sb.x;b.y=sb.y;b.active=!!sb.active;b.vx=0;b.vy=0;if(Number.isFinite(sb.rot))b.rot=sb.rot;b.av=0;}}
+ turn=(s.turn===1?1:0);groups=Array.isArray(s.groups)?s.groups:[null,null];
+ winner=(s.winner===0||s.winner===1)?s.winner:null;breaker=(s.breaker===1?1:0);message=s.message||"";
+ // snapshot nunca deixa a mesa parada presa fora da mira
+ phase=["aim","ballInHand","over"].includes(s.phase)?s.phase:"aim";
+ placing=phase==="ballInHand";spin={x:0,y:0};power=0;stoppedSince=0;
+ if(Number.isFinite(s.aimAngle)){aimAngle=s.aimAngle;remoteAim={angle:s.aimAngle};}
+ else if(!Number.isFinite(aimAngle)){aimAngle=0;remoteAim={angle:0};}
  $("placeBtn").classList.toggle("hidden",!(placing&&myTurn()));
  if(phase==="over")showOver();else $("over").classList.add("hidden");
 }
@@ -1045,8 +1055,28 @@ function aimGuide(angle){
  if(dy<0)wallT=Math.min(wallT,(FT+R-c.y)/dy);
  return{ball:best,t:Math.min(bestT,wallT),dx,dy};
 }
+function drawFallbackTurtle(cx,cy,dx,dy,gap,ghost){
+ // reserva simples: se o desenho detalhado falhar, a tartaruga continua na mesa
+ let bx=cx-dx*(gap+82),by=cy-dy*(gap+82);
+ bx=Math.max(58,Math.min(W-58,bx));by=Math.max(54,Math.min(H-54,by));
+ ctx.save();if(ghost)ctx.globalAlpha=.9;
+ ctx.translate(bx,by);ctx.rotate(Math.atan2(dy,dx));
+ ctx.fillStyle=ghost?"#2e7fc2":"#35a852";ctx.strokeStyle="#062b12";ctx.lineWidth=6;
+ ctx.beginPath();ctx.ellipse(0,0,58,43,0,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#f2e3b3";
+ for(const [sx,sy] of [[-34,-22],[-8,-30],[20,-22],[-42,4],[-12,0],[18,6],[-28,26],[4,28],[30,18]]){
+  ctx.beginPath();ctx.moveTo(sx-9,sy+5);ctx.lineTo(sx,sy-24);ctx.lineTo(sx+9,sy+5);ctx.closePath();ctx.fill();ctx.stroke();}
+ ctx.fillStyle="#79c25e";ctx.beginPath();ctx.ellipse(68,0,20,15,0,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#111";ctx.beginPath();ctx.arc(76,-5,3.5,0,7);ctx.fill();
+ ctx.restore();
+}
 function drawAim(angle,ghost){
- const c=cue();if(!c.active)return;
+ const c=cue();
+ if(!Number.isFinite(angle))angle=0;
+ if(!Number.isFinite(power))power=0;
+ power=Math.max(0,Math.min(1,power));
+ if(!c||!Number.isFinite(c.x)||!Number.isFinite(c.y)){if(c){c.x=FL+190;c.y=(FT+FB)/2;c.vx=0;c.vy=0;}}
+ if(!c.active)c.active=true; // mesa parada em partida sempre tem branca + tartaruga
  const g=aimGuide(angle);
  const gx=c.x+g.dx*g.t,gy=c.y+g.dy*g.t;
  ctx.save();
@@ -1070,20 +1100,22 @@ function drawAim(angle,ghost){
    ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+cx2*44*cl,gy+cy2*44*cl);ctx.stroke();}
  }
  // tartaruga atras da branca: recua puxando a forca, cabecada ao soltar
- let gap=R+16+power*88;
+ const shownPower=ghost&&remoteAim&&Number.isFinite(remoteAim.power)?remoteAim.power:power;
+ let gap=R+16+shownPower*88;
  if(strikeAnim&&!ghost){
   const t=Math.min(1,strikeAnim.t);
   gap=(R+16+strikeAnim.power*88)*(1-t*t)+(R-2)*t*t; // avanca rapido ate encostar
  }
- drawTurtle(c.x,c.y,g.dx,g.dy,gap,ghost);
+ try{drawTurtle(c.x,c.y,g.dx,g.dy,gap,ghost,shownPower);}
+ catch(err){try{drawFallbackTurtle(c.x,c.y,g.dx,g.dy,gap,ghost);}catch(_){}}
  ctx.restore();
 }
 
-function drawTurtle(cx,cy,dx,dy,gap,ghost){
+function drawTurtle(cx,cy,dx,dy,gap,ghost,shownPower){
  // TARTARUGA VERDE COM ESPINHOS: ela da a cabecada na branca.
  // gap = distancia da testa dela ate o centro da branca.
  const t=performance.now()/1000;
- const pw=ghost?0:power;
+ const pw=Math.max(0,Math.min(1,Number.isFinite(shownPower)?shownPower:(ghost?0:power)));
  const player=ghost?(mode==="online"?1-(myPlayer===null?0:myPlayer):1-turn)
                    :(mode==="local"?turn:(myPlayer===null?0:myPlayer));
  const shellA=player===1?"#2e7fc2":"#3fae4a";   // J1 verde, J2 azulada
@@ -1095,7 +1127,7 @@ function drawTurtle(cx,cy,dx,dy,gap,ghost){
  bx=Math.max(62,Math.min(W-62,bx));by=Math.max(58,Math.min(H-58,by));
  ctx.save();
  if(ghost)ctx.globalAlpha=0.88;
- ctx.translate(bx,by);ctx.rotate(Math.atan2(dy,dx));
+ ctx.translate(bx,by);ctx.rotate(Math.atan2(dy,dx));ctx.scale(1.14,1.14);
  // sombra
  ctx.fillStyle="rgba(0,0,0,.35)";
  ctx.beginPath();ctx.ellipse(4,10,62,46,0,0,7);ctx.fill();
@@ -1131,7 +1163,7 @@ function drawTurtle(cx,cy,dx,dy,gap,ghost){
  // casco grande com placas
  const sg=ctx.createRadialGradient(-14,-18,10,0,0,66);
  sg.addColorStop(0,shellC);sg.addColorStop(.55,shellA);sg.addColorStop(1,shellB);
- ctx.fillStyle=sg;ctx.strokeStyle="rgba(8,35,14,.85)";ctx.lineWidth=5;
+ ctx.fillStyle=sg;ctx.strokeStyle="rgba(4,28,10,.96)";ctx.lineWidth=7;
  ctx.beginPath();ctx.ellipse(0,0,60,45,0,0,7);ctx.fill();ctx.stroke();
  ctx.save();
  ctx.beginPath();ctx.ellipse(0,0,56,41,0,0,7);ctx.clip();
@@ -1186,6 +1218,9 @@ function groupText(p){
 }
 function syncDOM(){
  const inGame=mode!=="menu";
+ // overlay nunca pode ficar por cima da partida conectada engolindo toque
+ if(mode==="online"&&connected){$("menu").classList.add("hidden");$("wait").classList.add("hidden");}
+ if(phase==="aim"||phase==="ballInHand")$("over").classList.add("hidden");
  $("banner").classList.toggle("hidden",!inGame);
  $("powerWrap").classList.toggle("hidden",!inGame);
  $("ctrls").classList.toggle("hidden",!inGame);
@@ -1194,8 +1229,14 @@ function syncDOM(){
  $("hint").style.bottom=mode==="solo"?"128px":"76px";
  if(!inGame){lastBannerKey="";return;}
  // barra de forca (DOM, sempre em pe): preenchimento direto
- $("powerFill").style.height=(power*100)+"%";
- $("powerWrap").style.opacity=(canPlay()&&phase==="aim")?"1":".45";
+ const shownPower=myTurn()?power:(remoteAim&&Number.isFinite(remoteAim.power)?remoteAim.power:0);
+ $("powerFill").style.height=(Math.max(0,Math.min(1,shownPower))*100)+"%";
+ const controlsOn=canPlay()&&phase==="aim";
+ $("powerWrap").style.opacity=controlsOn?"1":".45";
+ $("powerWrap").style.filter=controlsOn?"":"grayscale(.7)";
+ $("powerWrap").style.pointerEvents=controlsOn?"auto":"none";
+ $("ctrls").style.opacity=controlsOn?"1":".45";
+ $("ctrls").style.pointerEvents=controlsOn?"auto":"none";
  $("btnMuteCtl").textContent=muted?"🔇":"🔊";
  const dot=$("spinDot");
  dot.style.left=(50+spin.x*36)+"%";dot.style.top=(50-spin.y*36)+"%";
@@ -1216,13 +1257,13 @@ function syncDOM(){
     :"⏳ VEZ DO AMIGO — esperando ele tacar";
   grp=groupText(me)+(connected?"":" · sem conexão");
  }
- const key=[mode,who,turnTxt,grp,message,mine].join("|");
+ const key=[mode,who,turnTxt,grp,message,mine,phase,connected].join("|");
  if(key!==lastBannerKey){
   lastBannerKey=key;
   $("bannerWho").textContent=who;$("bannerWho").style.color=color;
   $("bannerTurn").textContent=turnTxt;
   $("bannerGrp").innerHTML=grp;
-  $("bannerMsg").textContent=message||"";
+  $("bannerMsg").textContent=(message||"")+" ["+mode+"/"+phase+(connected?"/on":"")+"]";
   $("banner").style.borderBottomColor=color;
   $("banner").classList.toggle("mine",mine);
  }
@@ -1272,16 +1313,22 @@ function drawSpinPicker(){
 }
 function draw(){
  applyView();
- drawTable();
+ try{drawTable();}catch(err){ctx.fillStyle="#17613a";ctx.fillRect(FL,FT,FR-FL,FB-FT);}
  const sorted=[...balls].sort((a,b)=>a.y-b.y);
- for(const b of sorted)if(b.active)drawBall(b.x,b.y,b.n,R,b);
- if(phase==="aim"&&mode!=="menu"){
-  if(myTurn())drawAim(aimAngle,false);
-  else drawAim(remoteAim?remoteAim.angle:aimAngle,true); // tartaruga do amigo, sempre na mesa
+ for(const b of sorted)if(b.active){try{drawBall(b.x,b.y,b.n,R,b);}catch(err){
+  ctx.fillStyle=b.n===0?"#fff":(COLORS[b.n]||"#fff");ctx.beginPath();ctx.arc(b.x,b.y,R,0,7);ctx.fill();}}
+ // BLINDAGEM: partida em andamento + bolas paradas = tartaruga na mesa,
+ // na sua vez, na vez do amigo, bola na mão ou fase estranha qualquer.
+ const stopped=allStopped();
+ if(mode!=="menu"&&phase!=="over"&&(stopped||phase==="aim"||phase==="ballInHand")){
+  try{
+   if(myTurn())drawAim(Number.isFinite(aimAngle)?aimAngle:0,false);
+   else drawAim(remoteAim&&Number.isFinite(remoteAim.angle)?remoteAim.angle:(Number.isFinite(aimAngle)?aimAngle:0),true);
+  }catch(err){
+   try{const c=cue();drawFallbackTurtle(c.x,c.y,1,0,R+16,!myTurn());}catch(_){}
+  }
  }
- if(phase==="ballInHand"&&mode!=="menu"&&!myTurn())
-  drawAim(remoteAim?remoteAim.angle:aimAngle,true);
- if(phase==="ballInHand"&&myTurn()){
+ if(phase==="ballInHand"&&mode!=="menu"&&myTurn()){
   const c=cue();
   ctx.strokeStyle=validCuePos(c.x,c.y)?"#7be495":"#ff5252";
   ctx.lineWidth=3;ctx.setLineDash([6,6]);
@@ -1338,6 +1385,7 @@ powerWrap.addEventListener("pointermove",e=>{
  if(!powerDrag||powerDrag.id!==e.pointerId)return;
  const span=Math.max(140,powerWrap.clientHeight*0.85);
  power=Math.max(0,Math.min(1,(e.clientY-powerDrag.startY)/span));
+ sendAimThrottled();
 });
 function endPower(e){
  if(!powerDrag||powerDrag.id!==e.pointerId)return;
@@ -1354,7 +1402,7 @@ function bindFine(id,dir){
   audio();e.preventDefault();
   if(!canPlay()||phase!=="aim")return;
   try{el.setPointerCapture(e.pointerId);}catch(err){}
-  drag={kind:"fine",id:e.pointerId,dir};aimAngle+=dir*0.0035;
+  drag={kind:"fine",id:e.pointerId,dir};aimAngle+=dir*0.0035;sendAimThrottled(true);
  });
  const end=e=>{if(drag&&drag.kind==="fine"&&drag.id===e.pointerId)drag=null;};
  el.addEventListener("pointerup",end);
@@ -1499,7 +1547,7 @@ function ntfyTopic(){return "sinuca-ireno-v3-"+roomCode.toLowerCase()+"-sala";}
 function waText(){
  const lines=["🎱 Vem jogar sinuca comigo!","Código da sala:  "+roomCode+"  "];
  if(location.protocol==="http:"||location.protocol==="https:")
-  lines.push("Abre o jogo aqui: "+location.origin+location.pathname+"?sala="+roomCode);
+  lines.push("Abre o jogo aqui: "+location.origin+location.pathname+"?v=9&sala="+roomCode);
  else
   lines.push("Abre o arquivo do jogo que eu te mandei, toca ENTRAR e digita o código.");
  return lines.join("\n");
@@ -1661,7 +1709,7 @@ function wireTransport(t,gen){
  t.onMessage=text=>{
   let m;try{m=JSON.parse(text);}catch(e){return;}
   if(!m||m.from===myId)return;
-  onNetMessage(m);
+  try{onNetMessage(m);}catch(err){/* mensagem ruim nao mata o jogo */}
  };
  t.onReady=()=>{
   if(gen!==netGen)return;
@@ -1734,16 +1782,18 @@ function sendMsg(obj){
  const text=JSON.stringify(obj,(k,v)=>
   typeof v==="number"?Math.round(v*1000)/1000:v);
  const important=["shot","snapshot","welcome","rematch"].includes(obj.t);
- let sent=false;
+ let sent=false,ntfyUsed=false;
  for(const t of transports){
   if(!t.ready)continue;
   if(t.kind==="ntfy"){
+   // mira/rolamento ao vivo: uma rota segura só (limite do serviço público)
+   if((obj.t==="aim"||obj.t==="roll")&&ntfyUsed)continue;
    // servico publico tem limite de requisicoes: mira vai so na reserva,
    // presenca/hello repetidos sao espacados na rota segura
-   if(obj.t==="aim"){
-    const key=t.host+"aim",now=Date.now();
-    if(routeThrottle[key]&&now-routeThrottle[key]<1400)continue;
-    routeThrottle[key]=now;
+   if(obj.t==="aim"||obj.t==="roll"){
+    const key=t.host+obj.t,now=Date.now();
+    if(routeThrottle[key]&&now-routeThrottle[key]<300)continue;
+    routeThrottle[key]=now;ntfyUsed=true;
    }
    if(obj.t==="presence"||obj.t==="ping"||obj.t==="hello"){
     const key=t.host+obj.t,now=Date.now();
@@ -1771,12 +1821,15 @@ function flushQueue(){
   }
  }
 }
+let lastAimSentState=null;
 function sendAimThrottled(force){
  if(mode!=="online"||!connected)return;
  const now=performance.now();
- if(!force&&now-lastAimSent<110)return;
- lastAimSent=now;const c=cue();
- sendMsg({t:"aim",angle:aimAngle,cue:{x:c.x,y:c.y}});
+ const changed=!lastAimSentState||Math.abs(aimAngle-lastAimSentState.angle)>0.004||
+   Math.abs(power-lastAimSentState.power)>0.015||phase!==lastAimSentState.phase;
+ if(!force&&(!changed||now-lastAimSent<120))return;
+ lastAimSent=now;lastAimSentState={angle:aimAngle,power,phase};const c=cue();
+ sendMsg({t:"aim",angle:aimAngle,power,phase,cue:{x:c.x,y:c.y}});
 }
 function onNetMessage(m){
  // a mesma mensagem chega por varias rotas: processa uma vez so
@@ -1814,8 +1867,25 @@ function onNetMessage(m){
   return;
  }
  if(m.t==="aim"){
-  remoteAim={angle:m.angle};
-  if(phase==="ballInHand"&&m.cue){cue().x=m.cue.x;cue().y=m.cue.y;cue().active=true;}
+  remoteAim={angle:Number.isFinite(m.angle)?m.angle:aimAngle,
+    power:Number.isFinite(m.power)?Math.max(0,Math.min(1,m.power)):0,at:Date.now()};
+  if(phase==="ballInHand"&&m.cue&&Number.isFinite(m.cue.x)&&Number.isFinite(m.cue.y)){
+   cue().x=m.cue.x;cue().y=m.cue.y;cue().active=true;}
+  return;
+ }
+ if(m.t==="roll"){
+  // correcao suave durante o rolamento: a mesa do amigo anda ao vivo,
+  // sem esperar o snapshot final; simulacao local continua mandando
+  if(phase==="rolling"&&Array.isArray(m.balls)){
+   for(const sb of m.balls){const b=balls.find(x=>x.n===sb.n);
+    if(b&&Number.isFinite(sb.x)&&Number.isFinite(sb.y)){
+     const d=Math.hypot(b.x-sb.x,b.y-sb.y);
+     if(d>18){b.x=sb.x;b.y=sb.y;}
+     else{b.x+=(sb.x-b.x)*0.35;b.y+=(sb.y-b.y)*0.35;}
+     if(Number.isFinite(sb.vx)&&Number.isFinite(sb.vy)){b.vx=sb.vx;b.vy=sb.vy;}
+     b.active=!!sb.active;
+    }}
+  }
   return;
  }
  if(m.t==="shot"){remoteAim=null;shoot(m.angle,m.power,m.spin,m.cue);return;}
@@ -1941,6 +2011,10 @@ $("btnSolo").addEventListener("click",()=>{audio();startSolo();toast("treino liv
 $("btnCreate").addEventListener("click",createRoom);
 $("btnJoin").addEventListener("click",()=>joinRoom($("codeInput").value));
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom($("codeInput").value);});
+$("btnUpdate").addEventListener("click",()=>{
+ const u=new URL(location.href);u.searchParams.set("v","9");
+ u.searchParams.set("t",Date.now());location.replace(u.toString());
+});
 $("btnLocal").addEventListener("click",()=>{
  mode="local";myPlayer=null;$("menu").classList.add("hidden");newGame(0);
  toast("2 jogadores no mesmo celular — revezem a vez");
@@ -1948,7 +2022,7 @@ $("btnLocal").addEventListener("click",()=>{
 $("btnCancelWait").addEventListener("click",()=>location.reload());
 $("btnCopy").addEventListener("click",async()=>{
  const link=location.origin!=="null"&&location.protocol.startsWith("http")
-  ?location.origin+location.pathname+"?sala="+roomCode
+  ?location.origin+location.pathname+"?v=9&sala="+roomCode
   :"código da sala: "+roomCode;
  try{await navigator.clipboard.writeText(link);toast("link copiado! manda pro amigo 📋");}
  catch(e){toast(link);}
@@ -2039,19 +2113,43 @@ if(new URLSearchParams(location.search).get("autoteste")==="1"){
 /* ============ loop principal ============ */
 let lastT=performance.now();
 function frame(now){
+ requestAnimationFrame(frame); // agenda antes: erro de desenho nunca congela o jogo
  const dt=Math.min(0.033,Math.max(0,(now-lastT)/1000));lastT=now;
- if(drag&&drag.kind==="fine"&&canPlay()&&phase==="aim"){
-  aimAngle+=drag.dir*0.0016;sendAimThrottled();
- }
- if(strikeAnim){
-  strikeAnim.t+=dt/0.11; // ~110ms de avanço do taco
-  if(strikeAnim.t>=1)finishStrike();
- }
- if(phase==="rolling")stepPhysics(dt);
- updateRolling();
- syncDOM();
- draw();
- requestAnimationFrame(frame);
+ try{
+  if(!Number.isFinite(aimAngle))aimAngle=0;
+  if(!Number.isFinite(power))power=0;
+  if(drag&&drag.kind==="fine"&&canPlay()&&phase==="aim"){
+   aimAngle+=drag.dir*0.0016;sendAimThrottled();
+  }
+  if(strikeAnim){
+   strikeAnim.t+=dt/0.11; // ~110ms de avanço da tartaruga
+   if(strikeAnim.t>=1)finishStrike();
+  }
+  if(phase==="rolling"){
+   stepPhysics(dt);
+   // quem tacou manda posicoes durante o rolamento (throttle na rota segura)
+   if(mode==="online"&&connected&&shotInfo&&shotInfo.shooter===myPlayer&&
+      now-lastRollSent>450){
+    lastRollSent=now;
+    sendMsg({t:"roll",balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,vx:b.vx,vy:b.vy,active:b.active}))});
+   }
+  }
+  // watchdog: bolas paradas nao ficam presas fora da mira
+  if(mode!=="menu"&&phase!=="over"&&allStopped()&&!strikeAnim){
+   if(!stoppedSince)stoppedSince=now;
+   else if(now-stoppedSince>350&&phase!=="aim"&&phase!=="ballInHand"){
+    if(shotInfo)resolveShot();
+    if(phase!=="aim"&&phase!=="ballInHand"&&phase!=="over"){
+     phase="aim";shotInfo=null;
+     if(mode==="online"&&connected){$("menu").classList.add("hidden");$("wait").classList.add("hidden");}
+    }
+    stoppedSince=now;
+   }
+  }else stoppedSince=0;
+  updateRolling();
+  syncDOM();
+  draw();
+ }catch(err){/* um frame ruim nao mata o loop nem some com a tartaruga */}
 }
 rack();phase="menu";message="";
 const params=new URLSearchParams(location.search);
@@ -2062,7 +2160,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText}),
+window.__sinuca={version:9,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
