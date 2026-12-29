@@ -192,6 +192,10 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
 #menu .name,#menu #btnResume,#menu #btnCreate,#menu #btnCpu,#menu #btnLocal{grid-column:auto}#menu .row{grid-column:1/-1}#menu #btnResume:not(.hidden)~.row{grid-column:auto}
 #ask .panel{max-width:640px}#askBtns{display:flex;gap:10px}#askBtns .btn{flex:1}
 #wait .panel{max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:center}#wait h1,#wait .status,#wait .lobby,#wait #btnStart,#wait #btnRetryWait{grid-column:1/-1}#wait .btn{margin:2px 0}#wait h1{font-size:22px}#wantRow{margin:4px 0}#wantRow button{height:42px}#waitDiag{display:none}}
+#overScore{white-space:pre-wrap}@media (max-width:360px){#btnShare{font-size:15px;padding:14px 6px}}
+#shareView{z-index:16}#shareImg{display:block;margin:0 auto;max-width:100%;max-height:56vh;border-radius:6px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#askBtns .name{margin:0 0 8px}
+@media (max-height:480px) and (min-width:640px){#over .panel{max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}#over h1,#over .sub,#overScore,#btnMenu2,#over .status,#over .ad{grid-column:1/-1}#over .btn{margin:3px 0}}
 </style>
 </head>
 <body>
@@ -256,6 +260,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
   <p class="sub" id="overSub"></p>
   <div id="overScore"></div>
   <button class="btn" id="btnRematch">Revanche</button>
+  <button class="btn create" id="btnShare"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Zoar com o resultado</button>
   <button class="btn ghost" id="btnMenu2">voltar ao menu</button>
   <p class="status" id="overStatus"></p>
   <div class="ad" id="adOver"></div>
@@ -279,6 +284,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
 <div id="spinModal" class="hidden"><div id="spinBox"><div id="spinTitle">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = muda a saída na tabela</div><button class="btn" id="btnSpinClose" style="margin-top:10px">Pronto</button></div></div>
 <button id="placeBtn" class="hidden">Soltar a branca aqui</button>
 <div id="ask" class="overlay hidden"><div class="panel"><h1 id="askTitle"></h1><p class="sub" id="askText"></p><div id="askBtns"></div><button class="btn ghost" id="askBack">voltar</button></div></div>
+<div id="shareView" class="overlay hidden"><div class="panel"><img id="shareImg" alt="Resultado da partida"><p class="sub">segure o dedo na imagem pra salvar ou mandar</p><button class="btn alt" id="shareSave">Baixar imagem</button><button class="btn ghost" id="shareBack">voltar</button></div></div>
 <div id="toast" class="hidden"></div>
 
 <script>
@@ -633,8 +639,10 @@ let myName="",score=[0,0];
 try{myName=cleanName(localStorage.getItem("sinuca_nome"));}catch(e){}
 function nameOf(p){
  if(mode==="cpu")return p===0?myName:"Computador";
+ if(mode==="local")return localNames[p]||"";
  return mode==="online"?(p===myPlayer?myName:(seats[p]?seats[p].name:"")):"";
 }
+const localNames=[]; // no mesmo celular: nomes dados na hora de mandar o resultado
 const teamRaw=t=>np===4?"Jogador "+(t+1)+" e Jogador "+(t+3):"Jogador "+(t+1);
 function label(p){return nameOf(p)||"Jogador "+(p+1);}
 function named(t){ // troca "Jogador N" pelo nome de quem está jogando
@@ -965,7 +973,76 @@ function showOver(){
  if(fresh&&(alone||mine))celebrate();
  $("overSub").textContent=mine?(np===4?"Vocês ganharam! 🎉":"Você ganhou! 🎉"):named(message);
  $("overStatus").textContent="";
+ $("btnShare").classList.toggle("hidden",mode==="online"&&!isHost&&officialNo!==shotNo); // convidado espera o placar oficial
  $("over").classList.remove("hidden");
+}
+/* ============ resultado em imagem: pra status e conversa ============ */
+const eList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" e "+a[a.length-1];
+function resultInfo(){ // tudo que a imagem diz, já com os nomes
+ const w=winner,team=t=>eList(np===4?[label(t),label(t+2)]:[label(t)]),many=np===4;
+ if(np===3){
+  const lose=[0,1,2].filter(p=>p!==w),left=remaining(w).length;
+  return{win:label(w),verb:"ganhou de",lose:eList(lose.map(label)),rows:[w,...lose].map(p=>[label(p),score[p]]),
+   tease:left>1?"e ainda ficou com "+left+" bolas na mesa":left===1?"no sufoco, com 1 bola na mesa":"",balls:remaining(w)};
+ }
+ const l=1-w,tie=score[w]===score[l],up=score[w]>score[l],a=up||tie?w:l,b=1-a;
+ const left=remaining(l),early=message.includes("fora de hora");
+ return{win:team(a),verb:tie?(many?"empataram com":"empatou com"):up?(many?"ganharam de":"ganhou de"):(many?"ainda ganham de":"ainda ganha de"),lose:team(b),pts:[score[a],score[b]],
+  tease:early?team(l)+(many?" perderam na bola 8":" matou a 8 antes da hora"):left.length?team(l)+(many?" deixaram ":" deixou ")+left.length+(left.length>1?" bolas":" bola")+" na mesa"
+   :groups[l]?"pra "+team(l)+" só faltou a bola 8":"",balls:early?[8]:left.length?left:groups[l]?[8]:[]};
+}
+function resultImage(d){ // 1080×1920 (status); o que importa fica no miolo, que a conversa mostra
+ const c=document.createElement("canvas"),W0=1080,H0=1920,g=c.getContext("2d"),X=W0/2,papel="#F2EADB",verm="#E2452F";c.width=W0;c.height=H0;
+ g.fillStyle="#0F6B4A";g.fillRect(0,0,W0,H0);
+ const lamp=g.createRadialGradient(X,900,100,X,900,1150);lamp.addColorStop(0,"rgba(255,240,200,.16)");lamp.addColorStop(.5,"rgba(0,0,0,0)");lamp.addColorStop(1,"rgba(0,0,0,.45)");
+ g.fillStyle=lamp;g.fillRect(0,0,W0,H0);
+ g.textAlign="center";g.textBaseline="alphabetic";
+ const text=(t,y,size,font,color,max=940)=>{ // encolhe até caber
+  const f=k=>font==="Placa"?"400 "+k+"px Placa,sans-serif":"800 "+k+"px Texto,sans-serif";
+  g.font=f(size);const w=g.measureText(t).width;if(w>max)g.font=f(size=Math.floor(size*max/w));
+  g.fillStyle=color;g.fillText(t,X,y);return size;
+ };
+ // marca
+ g.font="400 92px Placa,sans-serif";const mw=g.measureText("cacapa").width,mx=X-mw/2+g.measureText("ca").width+g.measureText("c").width*.52;
+ g.fillStyle=papel;g.fillText("cacapa",X,400);g.fillStyle=verm;g.beginPath();g.arc(mx,411,11,0,7);g.fill();
+ text(d.win,600,150,"Placa",papel);
+ text(d.verb,690,58,"Texto","rgba(242,234,219,.8)");
+ text(d.lose,820,110,"Placa",papel);
+ g.fillStyle=papel;g.beginPath();g.roundRect(110,890,860,350,20);g.fill();
+ if(d.rows)d.rows.forEach((r,i)=>{const y=985+i*98;
+  g.fillStyle=i?"#16241D":verm;g.font="400 58px Placa,sans-serif";g.textAlign="left";g.fillText(r[0],170,y,600);g.textAlign="right";g.fillText(r[1],910,y);g.textAlign="center";});
+ else text(d.pts[0]+" × "+d.pts[1],1150,250,"Placa","#16241D",780);
+ if(d.tease)text(d.tease,1345,54,"Texto",papel);
+ const n=d.balls.length,r=50,st=Math.min(122,900/Math.max(1,n));
+ d.balls.forEach((k,i)=>{const x=X+(i-(n-1)/2)*st,y=1445;
+  g.fillStyle="rgba(0,0,0,.3)";g.beginPath();g.ellipse(x+8,y+16,r,r*.9,0,0,7);g.fill();
+  g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.fillStyle=k>8?"#f6f1e4":COLORS[k];g.fillRect(x-r,y-r,2*r,2*r);
+  if(k>8){g.fillStyle=COLORS[k];g.fillRect(x-r,y-r*.56,2*r,r*1.12);}
+  const sh=g.createRadialGradient(x-18,y-22,6,x,y,r);sh.addColorStop(0,"rgba(255,255,255,.45)");sh.addColorStop(.35,"rgba(255,255,255,0)");sh.addColorStop(1,"rgba(0,0,0,.4)");g.fillStyle=sh;g.fillRect(x-r,y-r,2*r,2*r);g.restore();
+  g.fillStyle="#fbf7ec";g.beginPath();g.arc(x,y,r*.46,0,7);g.fill();
+  g.fillStyle="#151515";g.font="800 28px Texto,sans-serif";g.fillText(k,x,y+10);});
+ text("irenopaulino.github.io/sinuca",1570,40,"Texto","rgba(242,234,219,.75)");
+ return c;
+}
+async function shareResult(){
+ const d=resultInfo(),c=resultImage(d);
+ const say=d.rows?d.win+" "+d.verb+" "+d.lose+"!":d.win+" "+d.verb+" "+d.lose+": "+d.pts[0]+" a "+d.pts[1]+"!";
+ const data=c.toDataURL("image/jpeg",.92); // na hora: o celular só deixa compartilhar logo depois do toque
+ const bin=atob(data.split(",")[1]),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
+ const file=new File([u],"cacapa-resultado.jpg",{type:"image/jpeg"}),pack={files:[file],text:say+" Joga também: https://irenopaulino.github.io/sinuca/"};
+ try{if(navigator.canShare&&navigator.canShare(pack)){await navigator.share(pack);return;}}
+ catch(e){if(e&&e.name==="AbortError")return;}
+ $("shareImg").src=data;$("shareView").classList.remove("hidden"); // sem menu de compartilhar: mostra a imagem
+}
+function askShare(){ // sem nome não tem graça: pergunta só os que faltam
+ const need=mode==="local"?[...Array(np).keys()].filter(p=>!localNames[p]):myName?[]:[myPlayer||0];
+ if(!need.length){shareResult();return;}
+ ask(mode==="local"?"Quem jogou?":"Qual o seu nome?","aparece na imagem",[{t:"Criar imagem",c:"create",f:()=>{
+  need.forEach((p,i)=>{if(mode==="local")localNames[p]=cleanName(inp[i].value);else setMyName(inp[i].value);});
+  if(phase==="over"){showOver();shareResult();}
+ }}]);
+ const inp=need.map(p=>{const e=document.createElement("input");e.className="name";e.maxLength=12;e.placeholder=mode==="local"?"Jogador "+(p+1):"seu nome";e.autocomplete="off";return e;});
+ $("askBtns").prepend(...inp);
 }
 function afterResolve(){
  // posições com 3 casas em todos os celulares: a próxima tacada parte do mesmo ponto
@@ -2048,7 +2125,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=17&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=18&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -2849,6 +2926,9 @@ $("btnRematch").addEventListener("click",()=>{
  }else{newGame((breaker+1)%np);saveMatch();}
 });
 $("btnMenu2").addEventListener("click",()=>{leaveMatch();});
+$("btnShare").addEventListener("click",askShare);
+$("shareBack").addEventListener("click",()=>$("shareView").classList.add("hidden"));
+$("shareSave").addEventListener("click",()=>{const a=document.createElement("a");a.href=$("shareImg").src;a.download="cacapa-resultado.jpg";a.click();});
 
 /* ============ autoteste de física (?autoteste=1) ============ */
 function simSeconds(sec){const n=Math.round(sec*480);for(let i=0;i<n;i++)substep(1/480);}
@@ -2991,7 +3071,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:17,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:18,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
