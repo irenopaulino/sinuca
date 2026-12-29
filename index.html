@@ -93,7 +93,29 @@ h1{margin:0;font-size:34px;font-weight:800;letter-spacing:4px;text-transform:upp
  #btnFs{left:8px}
  #soloCtrls{top:72px}
 }
+#btnChat{position:fixed;right:49px;bottom:4px;z-index:11}
+@media (orientation:landscape){#btnChat{right:4px}#powerWrap{height:calc(100vh - 90px)!important;min-height:150px!important}}
+#chat{position:fixed;inset:0;z-index:13;display:flex;align-items:flex-start;justify-content:center;background:rgba(0,0,0,.45);padding:8px}
+#chatBox{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:10px;width:100%;max-width:520px;max-height:100%;overflow:auto;box-shadow:0 18px 44px rgba(0,0,0,.6)}
+#chatForm{display:flex;gap:6px}
+#chatInput{flex:1;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#0c0b09;color:var(--ink);font-size:17px;font-weight:600;touch-action:auto;user-select:text;-webkit-user-select:text}
+#chatForm .btn{width:auto;margin:0;padding:8px 14px;font-size:16px}
+#chatBox button.c{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);border-radius:10px;cursor:pointer;font-weight:600}
+#chatBox button.c:active{background:var(--gold);color:#221804}
+#chatEmojis{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:8px 0}
+#chatEmojis button.c{font-size:22px;padding:4px 0}
+#chatPhrases{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#chatPhrases button.c{font-size:15px;padding:8px 4px}
+#bubble{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:14;background:#f4efe3;color:#1b160c;border-radius:14px;padding:7px 16px;font-size:18px;box-shadow:0 8px 22px rgba(0,0,0,.5);max-width:86vw;width:max-content;text-align:center;pointer-events:none;overflow-wrap:anywhere}
+#bubble b{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#7d5c24;margin-right:7px}
 #toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:11;background:rgba(12,11,9,.9);border:1px solid var(--line);padding:4px 14px;border-radius:999px;font-size:14px;letter-spacing:.4px;pointer-events:none;max-width:92vw;text-align:center}
+#chatBox{touch-action:pan-y}
+@media (orientation:landscape){#banner>div{white-space:nowrap}#banner .grp{overflow:hidden;text-overflow:ellipsis;min-width:0}}
+@media (orientation:landscape) and (max-height:400px){
+ #chatBox{padding:8px}#chatEmojis{margin:6px 0;gap:4px}#chatPhrases{gap:4px}
+ #chatEmojis button.c{font-size:19px;padding:2px 0}#chatPhrases button.c{padding:5px 3px}
+ #banner{column-gap:8px}#banner .who,#banner .turn{letter-spacing:.3px;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -166,6 +188,12 @@ h1{margin:0;font-size:34px;font-weight:800;letter-spacing:4px;text-transform:upp
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL" title="Ajuste fino da mira ◀" aria-label="Ajuste fino da mira para a esquerda"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button><button class="ctl" id="btnFineR" title="Ajuste fino da mira ▶" aria-label="Ajuste fino da mira para a direita"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button><button class="ctl" id="btnSpinCtl" title="Efeito: onde o taco bate na branca" aria-label="Efeito"><span class="cueball"><i id="spinMini"></i></span></button><button class="ctl" id="btnMuteCtl" title="Som ligado/desligado" aria-label="Som"><svg class="ic on"><use href="#i-sound"/></svg><svg class="ic off"><use href="#i-mute"/></svg></button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart" title="Recomeçar" aria-label="Recomeçar"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg></button><button class="ctl" data-solo="back" title="Bolas de volta" aria-label="Bolas de volta"><svg class="ic" aria-hidden="true"><use href="#i-rack"/></svg></button><button class="ctl" data-solo="menu" title="Voltar ao menu" aria-label="Voltar ao menu"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button></div>
 <button id="btnFs" class="hidden" title="Tela cheia" aria-label="Tela cheia"><svg class="ic" aria-hidden="true"><use href="#i-full"/></svg></button>
+<button id="btnChat" class="ctl hidden" title="Mensagens" aria-label="Mensagens"><svg class="ic"><use href="#i-chat"/></svg></button>
+<div id="chat" class="hidden"><div id="chatBox">
+ <form id="chatForm"><input id="chatInput" maxlength="80" placeholder="escreva uma mensagem" autocomplete="off" enterkeyhint="send"><button class="btn" type="submit">ENVIAR</button></form>
+ <div id="chatEmojis"></div><div id="chatPhrases"></div>
+</div></div>
+<div id="bubble" class="hidden"></div>
 <div id="hint" class="hidden">Segure o taco por trás e gire · puxe FORÇA ↓ e solte!</div>
 <div id="spinModal" class="hidden"><div id="spinBox"><div id="spinTitle">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = muda a saída na tabela</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
@@ -203,6 +231,7 @@ const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const $=id=>document.getElementById(id);
 let view={w:0,h:0,scale:1,portrait:false,cx:0,cy:0};
 function resize(){
+ if(document.activeElement&&document.activeElement.id==="chatInput")return; // teclado aberto
  view.w=innerWidth;view.h=innerHeight;
  const dpr=Math.min(devicePixelRatio||1,2);
  cv.width=view.w*dpr;cv.height=view.h*dpr;view.dpr=dpr;
@@ -1118,6 +1147,9 @@ function syncDOM(){
  // overlay nunca pode ficar por cima da partida conectada engolindo toque
  if(mode==="online"&&connected){$("menu").classList.add("hidden");$("wait").classList.add("hidden");$("joining").classList.add("hidden");}
  if(phase==="aim"||phase==="ballInHand")$("over").classList.add("hidden");
+ const chatOn=mode==="online"&&connected;
+ $("btnChat").classList.toggle("hidden",!chatOn);
+ if(!chatOn)$("chat").classList.add("hidden");
  $("banner").classList.toggle("hidden",!inGame);
  $("powerWrap").classList.toggle("hidden",!inGame);
  $("ctrls").classList.toggle("hidden",!inGame);
@@ -1414,12 +1446,37 @@ function finishStrike(){
    spin:s.spin,cue:s.cue});
 }
 addEventListener("keydown",e=>{
+ if(e.target&&e.target.tagName==="INPUT")return;
  if(e.key==="r"||e.key==="R"){if(mode==="local")newGame(1-breaker);else if(mode==="solo")startSolo();}
  if(e.key==="m"||e.key==="M")muted=!muted;
  if(!canPlay()||phase!=="aim")return;
  if(e.key==="ArrowLeft")aimAngle-=0.004;
  if(e.key==="ArrowRight")aimAngle+=0.004;
 });
+/* ---- mensagens entre os dois jogadores ---- */
+const CHAT_EMOJIS=["👏","😂","😎","😅","😮","😢","🔥","🍀","🎱","🤝","👀","😡","🥳","🤔","👍","❤️"];
+const CHAT_PHRASES=["Oi!","Boa partida!","Boa jogada!","Que tacada!","Quase!","Que sorte!","Essa foi difícil","Errei feio","Sua vez","Pensa rápido!","Peraí um pouco","Valeu!","Revanche?","Joga mais uma?","Tchau!"];
+let lastChat=0,bubbleTimer=null;
+function showBubble(who,text){
+ const el=$("bubble"),b=document.createElement("b");b.textContent=who;
+ el.textContent="";el.append(b,document.createTextNode(text));el.classList.remove("hidden");
+ clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>el.classList.add("hidden"),3500);
+}
+function closeChat(){$("chatInput").blur();$("chat").classList.add("hidden");resize();}
+function sendChat(text){
+ text=String(text).trim().slice(0,80);
+ if(!text||mode!=="online"||!connected)return;
+ if(Date.now()-lastChat<1500){toast("espera um instante pra mandar outra");return;}
+ lastChat=Date.now();
+ sendMsg({t:"chat",text});
+ showBubble("você",text);$("chatInput").value="";closeChat();
+}
+for(const [id,list] of[["chatEmojis",CHAT_EMOJIS],["chatPhrases",CHAT_PHRASES]])
+ for(const t of list){const b=document.createElement("button");b.type="button";b.className="c";b.textContent=t;
+  b.addEventListener("click",()=>sendChat(t));$(id).append(b);}
+$("btnChat").addEventListener("click",()=>{audio();$("chat").classList.remove("hidden");});
+$("chat").addEventListener("pointerdown",e=>{if(e.target===$("chat"))closeChat();});
+$("chatForm").addEventListener("submit",e=>{e.preventDefault();sendChat($("chatInput").value);});
 let toastTimer=null;
 function toast(t){
  const el=$("toast");el.textContent=t;el.classList.remove("hidden");
@@ -1727,7 +1784,7 @@ function sendMsg(obj){
  obj.from=myId;obj.seq=++netSeq;obj.mid=myId+"-"+netSeq;
  const text=JSON.stringify(obj,(k,v)=>
   typeof v==="number"?Math.round(v*1000)/1000:v);
- const important=["shot","snapshot","welcome","rematch","strike"].includes(obj.t);
+ const important=["shot","snapshot","welcome","rematch","strike","chat"].includes(obj.t);
  let sent=false,ntfyUsed=false;
  for(const t of transports){
   if(!t.ready)continue;
@@ -1797,6 +1854,11 @@ function onNetMessage(m){
  if(!connected&&peerId&&m.from===peerId&&m.t!=="hello"){
   connected=true;toast("amigo voltou pra sala!");}
  if(m.t==="presence"){hostSeenAt=Date.now();return;}
+ if(m.t==="chat"){
+  if(typeof m.text==="string"&&m.text.trim()){showBubble("amigo",m.text.slice(0,80));
+   toneHit(720,1080,0.09,0.22,0,"sine");}
+  return;
+ }
  if(m.t==="ping")return;
  if(["shot","snapshot","welcome","rematch","strike"].includes(m.t)){
   if(seenSeq[m.from]!==undefined&&m.seq<=seenSeq[m.from])return;
