@@ -326,8 +326,9 @@ let mode="menu";              // menu | solo | local | online
 let soloCount=0,rackPos={};
 let myPlayer=null,isHost=false,roomCode="",connected=false;
 let shotInfo=null,winner=null,breaker=0,remoteAim=null,placing=false;
+let shotNo=0,gameNo=0,officialNo=-1,lastShot=null,shotQueue=[],resolvedPhase="",pendingSnap=null,started=false; // conferência entre os dois celulares
 let lastAimSent=0,shotsTaken=0,strikeAnim=null,remoteStrike=null; // avanço do taco ao soltar (meu e do amigo)
-let stoppedSince=0,lastRollSent=0; // watchdog + rolamento ao vivo
+let stoppedSince=0; // watchdog
 
 /* orientação 3D da bola (quaternion) pra marcação girar ao rolar.
    Coordenadas matemáticas: X direita, Y cima, Z pra fora da tela (pro jogador). */
@@ -375,7 +376,12 @@ function remaining(p){
  const g=groups[p];if(!g)return[];
  return balls.filter(b=>b.active&&groupOf(b.n)===g).map(b=>b.n);
 }
+function clearTable(){ // nada da partida anterior pode sobrar: batida no meio, efeitos, fila
+ strikeAnim=remoteStrike=followAnim=shotInfo=lastShot=pendingSnap=null;shotQueue=[];
+ freeze=0;streak=0;stepAcc=0;stoppedSince=0;placing=false;shotNo=0;officialNo=-1;resolvedPhase="";
+}
 function newGame(firstBreaker){
+ clearTable();gameNo++;
  breaker=firstBreaker;turn=breaker;groups=[null,null];winner=null;
  rack();phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;
  message="Jogador "+(turn+1)+" sai — mesa aberta";
@@ -383,27 +389,34 @@ function newGame(firstBreaker){
 }
 /* ============ modo sozinho (treino livre) ============ */
 function startSolo(){
- mode="solo";myPlayer=null;soloCount=0;turn=0;groups=[null,null];winner=null;
+ clearTable();mode="solo";myPlayer=null;soloCount=0;turn=0;groups=[null,null];winner=null;
  rack();phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;placing=false;
  message="Treino livre — atire à vontade";
  $("menu").classList.add("hidden");$("over").classList.add("hidden");
  $("placeBtn").classList.add("hidden");
 }
-function soloBallsBack(){
- let returned=0;
- for(const b of balls){
-  if(b.n===0||b.active)continue;
-  const home=rackPos[b.n]||{x:FR-210,y:(FT+FB)/2};
-  let spot=null;
-  outer:for(let ring=0;ring<14&&!spot;ring++)
-   for(let a=0;a<12;a++){
-    const x=home.x+Math.cos(a/12*6.283)*ring*16,y=home.y+Math.sin(a/12*6.283)*ring*16;
-    if(x<FL+R||x>FR-R||y<FT+R||y>FB-R)continue;
-    if(balls.every(o=>o===b||!o.active||Math.hypot(o.x-x,o.y-y)>=2*R+1)){spot={x,y};break outer;}
-   }
-  if(spot){b.x=spot.x;b.y=spot.y;b.vx=0;b.vy=0;b.active=true;returned++;}
+function freeSpot(b,home){ // ponto livre mais perto de onde a bola mora
+ for(let ring=0;ring<40;ring++)for(let a=0;a<(ring?12:1);a++){
+  const x=home.x+Math.cos(a/12*6.283)*ring*16,y=home.y+Math.sin(a/12*6.283)*ring*16;
+  if(x<FL+R||x>FR-R||y<FT+R||y>FB-R)continue;
+  if(balls.every(o=>o===b||!o.active||Math.hypot(o.x-x,o.y-y)>=2*R+1))return{x:q3(x),y:q3(y)};
  }
- soloCount=Math.max(0,soloCount-returned);
+ return null;
+}
+function putBack(b,home){
+ const s=freeSpot(b,home);if(!s)return false;
+ b.x=s.x;b.y=s.y;b.vx=b.vy=b.sx=b.sy=b.wz=0;b.active=true;return true;
+}
+function cueInHand(){ // devolve a branca pra mesa, sempre num lugar livre
+ const c=cue();c.active=true;c.vx=c.vy=c.sx=c.sy=c.wz=0;
+ if(!validCuePos(c.x,c.y))putBack(c,rackPos[0]);
+}
+const downCount=()=>balls.filter(b=>b.n>0&&!b.active).length;
+function soloBallsBack(){
+ if(phase==="rolling"){toast("espera as bolas pararem");return;}
+ let returned=0;
+ for(const b of balls)if(b.n>0&&!b.active&&putBack(b,rackPos[b.n]))returned++;
+ soloCount=downCount();
  if(returned)toast(returned+" bola(s) de volta na mesa");
  else toast("nenhuma bola encaçapada ainda");
  message="Treino livre · encaçapadas: "+soloCount;
@@ -412,6 +425,8 @@ function soloAction(id){
  if(id==="restart"){startSolo();toast("mesa remontada — bom treino!");}
  else if(id==="back")soloBallsBack();
  else if(id==="menu"){
+  if(mode==="online"){leaveRoom();return;}
+  clearTable();
   mode="menu";phase="menu";placing=false;power=0;
   $("placeBtn").classList.add("hidden");$("menu").classList.remove("hidden");
  }
@@ -434,7 +449,7 @@ function audio(){
   }catch(e){AC=null;}
  }
  loadSamples();
- if(AC&&AC.state==="suspended"){
+ if(AC&&AC.state!=="running"&&AC.state!=="closed"){ // iPhone usa "interrupted" depois de ligação
   const p=AC.resume();
   if(p&&p.then)p.then(()=>{audioUnlocked=AC.state==="running";}).catch(()=>{});
  }
@@ -688,15 +703,21 @@ function celebrate(){
    rolando sem escorregar). Enquanto os dois diferem ela DESLIZA; depois rola.
    Daí saem parar seco, puxar, seguir e a curva depois do contato. wz = efeito
    lateral, que muda a saída na tabela. */
-function shoot(angle,pw,sp,cuePos){
+const q3=v=>Math.round(v*1000)/1000,hyp=(x,y)=>Math.sqrt(x*x+y*y),STEP=1/480;
+let stepAcc=0;
+function launch(angle,pw,sp){ // velocidade e giro da branca, já arredondados: é isso que viaja pro amigo
+ const v=120+Math.pow(pw,1.7)*(MAX_SHOT-120),ex=sp?sp.x:0,ey=sp?sp.y:0; // barra: fina no fraco, forte no fim
+ const vx=Math.cos(angle)*v,vy=Math.sin(angle)*v;
+ return[vx,vy,vx*ey*1.1,vy*ey*1.1,ex*v*0.7].map(q3);
+}
+function shoot(angle,pw,sp,cuePos,lv){
  const c=cue();
  if(cuePos){c.x=cuePos.x;c.y=cuePos.y;}
  c.active=true;
- // barra: fina no fraco, forte no fim
- const v=120+Math.pow(pw,1.7)*(MAX_SHOT-120),ex=sp?sp.x:0,ey=sp?sp.y:0;
- c.vx=Math.cos(angle)*v;c.vy=Math.sin(angle)*v;
- c.sx=c.vx*ey*1.1;c.sy=c.vy*ey*1.1; // tacada alta/baixa
- c.wz=ex*v*0.7;
+ for(const b of balls){b.x=q3(b.x);b.y=q3(b.y);}
+ lv=lv||launch(angle,pw,sp);
+ c.vx=lv[0];c.vy=lv[1];c.sx=lv[2];c.sy=lv[3];c.wz=lv[4];
+ shotNo++;stepAcc=0;placing=false;$("placeBtn").classList.add("hidden");
  shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:turn,
    clearedBefore:groups[turn]?remaining(turn).length===0:false};
  phase="rolling";power=0;remoteAim=null;
@@ -707,25 +728,32 @@ function shoot(angle,pw,sp,cuePos){
 }
 function allStopped(){return balls.every(b=>!b.active||(b.vx===0&&b.vy===0&&!b.sx&&!b.sy));}
 
-function stepPhysics(dt){
- const steps=Math.max(1,Math.ceil(dt/(1/480))),h=dt/steps;
- for(let s=0;s<steps;s++)substep(h);
- if(phase==="rolling"&&allStopped())resolveShot();
+function stepPhysics(dt){ // passo sempre igual: 60 ou 120 quadros dão a mesma tacada
+ stepAcc+=dt;
+ while(stepAcc>=STEP&&phase==="rolling"){
+  stepAcc-=STEP;substep(STEP);
+  if(allStopped())resolveShot();
+ }
+}
+function settle(){ // aba escondida não anima: termina a tacada na hora
+ const m=muted;muted=true;
+ for(let g=0;phase==="rolling"&&g<6000;g++)stepPhysics(1/60);
+ muted=m;
 }
 function moveBall(b,h){
  let sx=b.sx||0,sy=b.sy||0;
- const ux=b.vx-sx,uy=b.vy-sy,u=Math.hypot(ux,uy);
+ const ux=b.vx-sx,uy=b.vy-sy,u=hyp(ux,uy);
  if(u>SLIDE*3.5*h){ // deslizando: o atrito freia a bola e acerta o giro
   const k=SLIDE*h/u;
   b.vx-=ux*k;b.vy-=uy*k;sx+=ux*k*2.5;sy+=uy*k*2.5;
  }else{ // rolando
   b.vx=(5*b.vx+2*sx)/7;b.vy=(5*b.vy+2*sy)/7;
-  const sp=Math.hypot(b.vx,b.vy),ns=Math.max(0,sp-(FRICTION+sp*0.08)*h);
+  const sp=hyp(b.vx,b.vy),ns=Math.max(0,sp-(FRICTION+sp*0.08)*h);
   const k=sp>0&&ns>=STOP_V?ns/sp:0;
   b.vx*=k;b.vy*=k;sx=b.vx;sy=b.vy;
  }
  b.sx=sx;b.sy=sy;
- if(b.wz){b.wz*=Math.exp(-0.6*h);if(Math.abs(b.wz)<4||(!b.vx&&!b.vy))b.wz=0;}
+ if(b.wz){b.wz*=(1-0.6*h);if(Math.abs(b.wz)<4||(!b.vx&&!b.vy))b.wz=0;}
  b.x+=b.vx*h;b.y+=b.vy*h;
  rollBall(b,h);
 }
@@ -733,7 +761,7 @@ function substep(h){
  for(const b of balls){
   if(!b.active)continue;
   if(b.vx||b.vy||b.sx||b.sy)moveBall(b,h);
-  for(const p of POCKETS)if(Math.hypot(b.x-p.x,b.y-p.y)<p.r){pocketBall(b);break;}
+  for(const p of POCKETS)if(hyp(b.x-p.x,b.y-p.y)<p.r){pocketBall(b);break;}
   if(!b.active)continue;
   for(const c of CUSHIONS)for(let i=0;i<3;i++)cushionHit(b,c[i],c[i+1]);
   // segurança: passou por trás da linha das tabelas = caiu na caçapa
@@ -750,7 +778,7 @@ function substep(h){
   let t=0;
   if(rv2>0&&dv<0&&(a.n===0||b.n===0)&&shotInfo&&shotInfo.firstHit===null)t=Math.min(h,(dv+Math.sqrt(Math.max(0,dv*dv-rv2*(d2-min*min))))/rv2);
   if(t>0){a.x-=a.vx*t;a.y-=a.vy*t;b.x-=b.vx*t;b.y-=b.vy*t;dx=b.x-a.x;dy=b.y-a.y;}
-  const d=Math.hypot(dx,dy)||1,nx=dx/d,ny=dy/d,overlap=Math.max(0,(min-d)/2);
+  const d=hyp(dx,dy)||1,nx=dx/d,ny=dy/d,overlap=Math.max(0,(min-d)/2);
   a.x-=nx*overlap;a.y-=ny*overlap;b.x+=nx*overlap;b.y+=ny*overlap;
   const vn=rvx*nx+rvy*ny;
   if(vn<0){
@@ -770,7 +798,7 @@ function substep(h){
 function cushionHit(b,p,q){
  const ax=p[0],ay=p[1],ex=q[0]-ax,ey=q[1]-ay;
  const t=Math.max(0,Math.min(1,((b.x-ax)*ex+(b.y-ay)*ey)/(ex*ex+ey*ey)));
- const dx=b.x-ax-ex*t,dy=b.y-ay-ey*t,d=Math.hypot(dx,dy);
+ const dx=b.x-ax-ex*t,dy=b.y-ay-ey*t,d=hyp(dx,dy);
  if(d>=R||d===0)return;
  const nx=dx/d,ny=dy/d;
  b.x+=nx*(R-d);b.y+=ny*(R-d);
@@ -811,13 +839,12 @@ function resolveShot(){
  if(!shotInfo){phase="aim";return;}
  const info=shotInfo;shotInfo=null;
  if(mode==="solo"){ // treino livre: sem vez, sem falta, sem perder
-  soloCount+=info.pocketed.length;
+  soloCount=downCount();
   countStreak(info.pocketed.length>0&&!info.scratch,info.pocketed.length);
   spin={x:0,y:0};
   if(info.scratch){
    phase="ballInHand";placing=true;
-   const c=cue();c.active=true;c.vx=0;c.vy=0;
-   if(!validCuePos(c.x,c.y)){c.x=FL+190;c.y=(FT+FB)/2;}
+   cueInHand();
    message="Branca caiu — coloque onde quiser · encaçapadas: "+soloCount;
    $("placeBtn").classList.remove("hidden");
   }else{
@@ -830,6 +857,12 @@ function resolveShot(){
   return;
  }
  const shooter=info.shooter,other=1-shooter;
+ let back8=false;
+ if(shotNo===1&&info.pocketed.includes(8)){ // 8 na saída não decide a partida: volta pra mesa
+  back8=true;info.pocketed=info.pocketed.filter(n=>n!==8);
+  if(info.scratch)cueInHand();
+  putBack(balls.find(b=>b.n===8),rackPos[8]);
+ }
  const pocketed8=info.pocketed.includes(8);
  let foul=info.scratch||info.firstHit===null;
  if(!foul&&groups[shooter]&&info.firstHit!==null){
@@ -845,7 +878,7 @@ function resolveShot(){
   showOver();afterResolve();return;
  }
  // define grupos na primeira encaçapada
- if(!groups[shooter]&&info.pocketed.length){
+ if(!foul&&!groups[shooter]&&info.pocketed.length){
   const g=groupOf(info.pocketed.find(n=>n!==8));
   if(g){groups[shooter]=g;groups[other]=g==="solids"?"stripes":"solids";}
  }
@@ -861,8 +894,7 @@ function resolveShot(){
   turn=other;
   if(foul){
    phase="ballInHand";placing=true;
-   const c=cue();c.active=true;c.vx=0;c.vy=0;
-   if(!validCuePos(c.x,c.y)){c.x=FL+190;c.y=(FT+FB)/2;}
+   cueInHand();
    message=(info.scratch?"Branca caiu! ":"Falta! ")+"Bola na mão do Jogador "+(turn+1);
    sfx.foul();
    if(myTurn())$("placeBtn").classList.remove("hidden");
@@ -870,6 +902,7 @@ function resolveShot(){
    phase="aim";message="Vez do Jogador "+(turn+1);
   }
  }
+ if(back8)message+=" · a 8 voltou pra mesa";
  spin={x:0,y:0};
  afterResolve();
 }
@@ -890,8 +923,21 @@ function showOver(){
  $("over").classList.remove("hidden");
 }
 function afterResolve(){
- // anfitrião é a autoridade: manda o estado oficial pro amigo
- if(mode==="online"&&isHost)sendMsg({t:"snapshot",snap:snapshot()});
+ // posições com 3 casas dos dois lados: a próxima tacada parte do mesmo ponto
+ for(const b of balls){b.x=q3(b.x);b.y=q3(b.y);}
+ if(mode!=="online")return;
+ resolvedPhase=phase;
+ if(isHost){ // anfitrião é a autoridade: manda o estado oficial pro amigo
+  sendMsg({t:"snapshot",snap:snapshot()});saveRoom();
+ }else if(pendingSnap){const s=pendingSnap;pendingSnap=null;applySnapshot(s);}
+ if(shotQueue.length){
+  const m=shotQueue.shift();
+  if(turn!==myPlayer&&phase!=="over")remoteShot(m);else shotQueue=[];
+ }
+}
+function remoteShot(m){
+ remoteAim=null;remoteStrike=null;shoot(m.angle,m.power,m.spin,m.cue,m.v);
+ if(document.hidden)settle();
 }
 function snapshot(){
  // angulo exibido: na minha vez o meu; na vez do amigo, o dele (remoteAim).
@@ -900,10 +946,15 @@ function snapshot(){
  const shownAngle=myTurn()?aimAngle
   :(remoteAim&&Number.isFinite(remoteAim.angle)?remoteAim.angle:aimAngle);
  return{balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,active:b.active,q:b.q||ballQ(b.n)})),
-  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message,score,aimAngle:shownAngle};
+  turn,groups,winner,phase:phase==="over"?"over":phase,breaker,message,score,aimAngle:shownAngle,n:shotNo,g:gameNo};
 }
 function applySnapshot(s){
- if(!s||typeof s!=="object")return;
+ if(!s||typeof s!=="object"||!Array.isArray(s.balls))return;
+ const online=mode==="online"&&!isHost,sameGame=online&&s.g===gameNo&&Number.isFinite(s.n);
+ if(sameGame&&!s.force){
+  if(s.n<shotNo)return;                                  // já taquei depois dele
+  if(s.n===shotNo&&phase==="rolling"){pendingSnap=s;return;} // espera a minha mesa parar
+ }
  const snapTurn=(s.turn===1?1:0);
  const snapPhase=["aim","ballInHand","over"].includes(s.phase)?s.phase:"aim";
  // MIRA LOCAL AUTORITATIVA: se ja era minha vez e continua sendo, nenhum
@@ -915,9 +966,17 @@ function applySnapshot(s){
   snapTurn===myPlayer&&turn===myPlayer&&
   (phase==="aim"||phase==="ballInHand")&&
   (snapPhase==="aim"||snapPhase==="ballInHand");
+ const seen=sameGame&&s.n===officialNo;
+ if(localAim&&seen&&!s.force)return;                     // repetido: não mexe na minha mira
+ const same=localAim&&sameGame&&s.n===shotNo&&s.phase===resolvedPhase&&!s.force;
+ const placed=same&&snapPhase==="ballInHand"?{x:cue().x,y:cue().y}:null; // branca que já estou colocando
  const keep={angle:aimAngle,power,spin:{...spin},phase,placing};
- for(const sb of (s.balls||[])){const b=balls.find(x=>x.n===sb.n);
-  if(b&&Number.isFinite(sb.x)&&Number.isFinite(sb.y)){b.x=sb.x;b.y=sb.y;b.active=!!sb.active;b.vx=0;b.vy=0;if(sb.q&&Number.isFinite(sb.q.w))b.q=sb.q;}}
+ for(const sb of s.balls){const b=sb&&balls.find(x=>x.n===sb.n);
+  if(b&&Number.isFinite(sb.x)&&Number.isFinite(sb.y)&&Math.abs(sb.x)<2000&&Math.abs(sb.y)<2000){b.x=sb.x;b.y=sb.y;b.active=!!sb.active;b.vx=b.vy=b.sx=b.sy=b.wz=0;if(sb.q&&["w","x","y","z"].every(k=>Number.isFinite(sb.q[k])))b.q=sb.q;}}
+ if(placed){cue().x=placed.x;cue().y=placed.y;}
+ if(!same)strikeAnim=null;
+ shotInfo=null;pendingSnap=null;shotQueue=[];
+ if(Number.isFinite(s.n)&&Number.isFinite(s.g)){shotNo=officialNo=s.n;gameNo=s.g;}
  turn=snapTurn;groups=[0,1].map(i=>{const g=Array.isArray(s.groups)?s.groups[i]:null;return (g==="solids"||g==="stripes")?g:null;});
  winner=(s.winner===0||s.winner===1)?s.winner:null;breaker=(s.breaker===1?1:0);message=typeof s.message==="string"?s.message.slice(0,120):"";
  if(Array.isArray(s.score))score=[+s.score[0]||0,+s.score[1]||0];
@@ -925,7 +984,7 @@ function applySnapshot(s){
  phase=snapPhase;stoppedSince=0;
  if(localAim){
   aimAngle=keep.angle;power=keep.power;spin=keep.spin;
-  phase=keep.phase;placing=keep.placing;remoteAim=null;
+  if(same){phase=keep.phase;placing=keep.placing;}else placing=phase==="ballInHand";remoteAim=null;
  }else{
   placing=phase==="ballInHand";spin={x:0,y:0};power=0;
   if(myPlayer!==null&&snapTurn!==myPlayer){
@@ -1385,6 +1444,7 @@ function groupText(p){
  if(!groups[p])return "mesa aberta — encaçape uma pra definir as suas";
  return "suas bolas: <b>"+(groups[p]==="solids"?"LISAS":"LISTRADAS")+"</b> "+miniBalls(p);
 }
+const soloBtns={};for(const el of document.querySelectorAll("[data-solo]"))soloBtns[el.dataset.solo]=el;
 function syncDOM(){
  const inGame=mode!=="menu";
  // overlay nunca pode ficar por cima da partida conectada engolindo toque
@@ -1396,10 +1456,11 @@ function syncDOM(){
  $("banner").classList.toggle("hidden",!inGame);
  $("powerWrap").classList.toggle("hidden",!inGame);
  $("ctrls").classList.toggle("hidden",!inGame);
- $("soloCtrls").classList.toggle("hidden",mode!=="solo");
+ $("soloCtrls").classList.toggle("hidden",!inGame);
+ for(const id of["restart","back"])soloBtns[id].classList.toggle("hidden",mode!=="solo");
  $("btnFs").classList.toggle("hidden",!inGame||!fsSupported());
  $("hint").classList.toggle("hidden",!(inGame&&shotsTaken<3&&phase==="aim"&&myTurn()));
- $("hint").style.bottom=view.portrait?(mode==="solo"?"96px":"52px"):"6px";
+ $("hint").style.bottom=view.portrait?"96px":"6px";
  if(!inGame){lastBannerKey="";return;}
  // barra de forca (DOM, sempre em pe): preenchimento direto
  const shownPower=myTurn()?power:(remoteAim&&Number.isFinite(remoteAim.power)?remoteAim.power:0);
@@ -1538,7 +1599,7 @@ function draw(){
 }
 /* ============ controles ============ */
 let drag=null; // {kind:'aim'|'power'|'place'|'spin'|'fine',id,startX,startY,startAngle}
-function canPlay(){return mode!=="menu"&&myTurn()&&!strikeAnim&&(phase==="aim"||phase==="ballInHand");}
+function canPlay(){return mode!=="menu"&&myTurn()&&(mode!=="online"||connected)&&!strikeAnim&&(phase==="aim"||phase==="ballInHand");}
 /* MIRA v15: pega o TAÇO por trás da branca e gira em volta dela, como na
    mesa. O aim nunca pula no toque: só anda o quanto o dedo girar. Devagar
    gira pouco (ajuste), rápido acompanha o dedo. */
@@ -1610,6 +1671,7 @@ powerWrap.addEventListener("pointerdown",e=>{
 });
 powerWrap.addEventListener("pointermove",e=>{
  if(!powerDrag||powerDrag.id!==e.pointerId)return;
+ if(!canPlay()||phase!=="aim"){power=0;return;}
  const span=Math.max(140,powerWrap.clientHeight*0.85);
  power=Math.max(0,Math.min(1,(e.clientY-powerDrag.startY)/span));
  const step=Math.floor(power*10);
@@ -1619,7 +1681,7 @@ powerWrap.addEventListener("pointermove",e=>{
 function endPower(e){
  if(!powerDrag||powerDrag.id!==e.pointerId)return;
  powerDrag=null;
- if(power>0.045&&phase==="aim"&&myTurn())doShoot();
+ if(e.type==="pointerup"&&power>0.045&&phase==="aim"&&canPlay())doShoot(); // toque cancelado (ligação, gesto) não taca
  else power=0;
 }
 powerWrap.addEventListener("pointerup",endPower);
@@ -1697,18 +1759,24 @@ function doShoot(){
 }
 let followAnim=null; // o taco passa um pouco do ponto da branca e sai da mesa
 function finishStrike(){
- const s=strikeAnim;strikeAnim=null;shotsTaken++;
- shoot(s.angle,s.power,s.spin,null);
- if(mode==="online")sendMsg({t:"shot",angle:s.angle,power:s.power,
-   spin:s.spin,cue:s.cue});
+ const s=strikeAnim;strikeAnim=null;
+ if(phase!=="aim"||!myTurn())return;
+ shotsTaken++;
+ const lv=launch(s.angle,s.power,s.spin);
+ shoot(s.angle,s.power,s.spin,null,lv);
+ if(mode==="online"){
+  lastShot={angle:s.angle,power:s.power,spin:s.spin,cue:s.cue,v:lv,no:shotNo,g:gameNo};
+  sendMsg({t:"shot",...lastShot});
+ }
 }
 addEventListener("keydown",e=>{
  if(e.target&&e.target.tagName==="INPUT")return;
- if(e.key==="r"||e.key==="R"){if(mode==="local")newGame(1-breaker);else if(mode==="solo")startSolo();}
+ if(e.key==="r"||e.key==="R"){if(mode==="local"&&phase==="over")newGame(1-breaker);else if(mode==="solo")startSolo();}
  if(e.key==="m"||e.key==="M")muted=!muted;
  if(!canPlay()||phase!=="aim")return;
  if(e.key==="ArrowLeft")aimAngle-=0.004;
  if(e.key==="ArrowRight")aimAngle+=0.004;
+ if(e.key.startsWith("Arrow"))sendAimThrottled();
 });
 /* ---- mensagens entre os dois jogadores ---- */
 const CHAT_EMOJIS=["👏","😂","😎","😅","😮","😢","🔥","🍀","🎱","🤝","👀","😡","🥳","🤔","👍","❤️"];
@@ -1959,7 +2027,7 @@ class NtfyTransport{
  publish(text){
   // text/plain = requisicao simples, sem preflight, funciona de file://
   fetch(this.host+"/"+this.topic,{method:"POST",
-   headers:{"Content-Type":"text/plain"},body:text})
+   headers:{"Content-Type":"text/plain"},body:text,keepalive:true})
    .then(r=>{if(r.status===429)this.failCount++;})
    .catch(()=>{});
   return true;
@@ -1980,6 +2048,7 @@ function wireTransport(t,gen){
  t.onReady=()=>{
   if(gen!==netGen)return;
   updateDiag();flushQueue();
+  if(isHost&&!connected){$("waitStatus").textContent="sala pronta! Mande o convite e espere ele entrar…";$("btnRetryWait").classList.add("hidden");}
   // anuncia na rota que acabou de abrir
   if(mode==="online"){
    if(isHost)sendMsg({t:"presence"});
@@ -2045,19 +2114,20 @@ function ensureTransports(){
 }
 function sendMsg(obj){
  if(obj.t==="hello"||obj.t==="welcome")obj.name=myName;
+ if(obj.t==="presence"||obj.t==="ping"){obj.n=shotNo;obj.g=gameNo;obj.rest=atRest();}
  obj.from=myId;obj.seq=++netSeq;obj.mid=myId+"-"+netSeq;
  const text=JSON.stringify(obj,(k,v)=>
   typeof v==="number"?Math.round(v*1000)/1000:v);
- const important=["shot","snapshot","welcome","rematch","strike","chat","name"].includes(obj.t);
+ const important=["shot","snapshot","welcome","rematch","strike","chat","name","sync","bye","full"].includes(obj.t);
  let sent=false,ntfyUsed=false;
  for(const t of transports){
   if(!t.ready)continue;
   if(t.kind==="ntfy"){
    // mira/rolamento ao vivo: uma rota segura só (limite do serviço público)
-   if((obj.t==="aim"||obj.t==="roll")&&ntfyUsed)continue;
+   if(obj.t==="aim"&&ntfyUsed)continue;
    // servico publico tem limite de requisicoes: mira vai so na reserva,
    // presenca/hello repetidos sao espacados na rota segura
-   if(obj.t==="aim"||obj.t==="roll"){
+   if(obj.t==="aim"){
     const key=t.host+obj.t,now=Date.now();
     if(routeThrottle[key]&&now-routeThrottle[key]<300)continue;
     routeThrottle[key]=now;ntfyUsed=true;
@@ -2073,7 +2143,10 @@ function sendMsg(obj){
    if(t.publish(roomTopic(),text,important||obj.t==="hello"?1:0))sent=true;
   }
  }
- if(!sent&&(important||obj.t==="hello"))sendQueue.push(obj);
+ if(!sent&&(important||obj.t==="hello")){
+  if(obj.t==="hello")sendQueue=sendQueue.filter(o=>o.t!=="hello"); // um pedido de entrada basta
+  sendQueue.push(obj);
+ }
 }
 function flushQueue(){
  if(!anyReady())return;
@@ -2109,7 +2182,14 @@ function sendAimThrottled(force,isRetry){
 function onNetMessage(m){
  if(!m||typeof m!=="object"||typeof m.from!=="string"||m.from.length>40)return;
  // sala cheia: enquanto o amigo está presente, um terceiro não toma o lugar
- if(peerId&&m.from!==peerId&&(m.t!=="hello"||(connected&&Date.now()-lastSeen<25000)))return;
+ if(peerId&&m.from!==peerId){
+  if(m.t!=="hello"||!isHost)return;
+  if(connected&&Date.now()-lastSeen<25000){sendMsg({t:"full",to:m.from});return;}
+ }
+ // antes de conectar: o dono só escuta pedido de entrada; o convidado, só a resposta da sala
+ if(!peerId&&!(isHost?m.t==="hello":["welcome","presence","full"].includes(m.t)))return;
+ if(m.to!==undefined&&m.to!==myId)return; // resposta pra outra pessoa
+ if(m.seq<byeSeq)return;
  // a mesma mensagem chega por varias rotas: processa uma vez so
  if(m.mid){
   if(seenMids.has(m.mid))return;
@@ -2119,7 +2199,10 @@ function onNetMessage(m){
  lastSeen=Date.now();
  if(!connected&&peerId&&m.from===peerId&&m.t!=="hello"){
   connected=true;toast("amigo voltou pra sala!");}
- if(m.t==="presence"){hostSeenAt=Date.now();return;}
+ if(m.t==="presence"||m.t==="ping"){hostSeenAt=Date.now();checkSync(m);return;}
+ if(m.t==="full"){if(!connected)roomFull=true;return;}
+ if(m.t==="bye"){byeSeq=m.seq;connected=false;toast((peerName||"teu amigo")+" saiu da partida");return;}
+ if(m.t==="sync"){if(isHost&&phase!=="rolling")sendMsg({t:"snapshot",snap:{...snapshot(),force:true}});return;}
  if(typeof m.name==="string"&&["hello","welcome","name"].includes(m.t))peerName=cleanName(m.name);
  if(m.t==="name")return;
  if(m.t==="chat"){
@@ -2127,19 +2210,20 @@ function onNetMessage(m){
    pluck(1.498,0.35);pluck(2,0.35,0.08);}
   return;
  }
- if(m.t==="ping")return;
- if(["shot","snapshot","welcome","rematch","strike"].includes(m.t)){
+ if(["snapshot","welcome","rematch","strike"].includes(m.t)){
   if(seenSeq[m.from]!==undefined&&m.seq<=seenSeq[m.from])return;
   seenSeq[m.from]=m.seq;
  }
  if(m.t==="hello"){ // anfitriao recebe o amigo
   if(!isHost)return;
+  if(phase==="rolling"){if(document.hidden)settle();else return;} // ele repete o pedido: entra quando a mesa parar
   const first=!connected;
   connected=true;mode="online";peerId=m.from;
   $("wait").classList.add("hidden");$("menu").classList.add("hidden");$("joining").classList.add("hidden");
-  if(first&&!m.reconnect)newGame(0);
-  sendMsg({t:"welcome",snap:snapshot()});
-  toast(first?(peerName||"amigo")+" entrou! você sai":(peerName||"amigo")+" voltou pra sala!");
+  const fresh=!started;
+  if(fresh){newGame(0);started=true;}
+  sendMsg({t:"welcome",to:m.from,snap:snapshot()});saveRoom();
+  if(first)toast(fresh?(peerName||"amigo")+" entrou! você sai":(peerName||"amigo")+" voltou pra sala!");
   return;
  }
  if(m.t==="welcome"){
@@ -2159,48 +2243,72 @@ function onNetMessage(m){
     power:Number.isFinite(m.power)?Math.max(0,Math.min(1,m.power)):0,
     spin:m.spin&&Number.isFinite(m.spin.x)?m.spin:null,at:Date.now()};
   if(phase==="ballInHand"&&m.cue&&Number.isFinite(m.cue.x)&&Number.isFinite(m.cue.y)){
-   cue().x=m.cue.x;cue().y=m.cue.y;cue().active=true;}
+   moveCueTo(m.cue);cue().active=true;}
   if(m.phase==="aim"&&phase==="ballInHand"){phase="aim";placing=false;
    $("placeBtn").classList.add("hidden");
    message="Vez do Jogador "+(turn+1);}
   return;
  }
- if(m.t==="roll"){
-  // correcao suave durante o rolamento: a mesa do amigo anda ao vivo,
-  // sem esperar o snapshot final; simulacao local continua mandando
-  if(phase==="rolling"&&Array.isArray(m.balls)){
-   for(const sb of m.balls){const b=balls.find(x=>x.n===sb.n);
-    if(b&&Number.isFinite(sb.x)&&Number.isFinite(sb.y)){
-     const d=Math.hypot(b.x-sb.x,b.y-sb.y);
-     if(d>18){b.x=sb.x;b.y=sb.y;}
-     else{b.x+=(sb.x-b.x)*0.35;b.y+=(sb.y-b.y)*0.35;}
-     if(Number.isFinite(sb.vx)&&Number.isFinite(sb.vy)){b.vx=sb.vx;b.vy=sb.vy;}
-     b.sx=+sb.sx||0;b.sy=+sb.sy||0;b.wz=+sb.wz||0;
-     b.active=!!sb.active;
-    }}
-  }
-  return;
- }
  if(m.t==="strike"){remoteAim={angle:m.angle,power:m.power,spin:m.spin,at:Date.now()};
   remoteStrike={t:0,power:Number.isFinite(m.power)?m.power:0};return;}
  if(m.t==="shot"){
-  // só vale tacada de quem está na vez, com números que existem
-  if(!Number.isFinite(m.angle)||!Number.isFinite(m.power))return;
-  if(turn===myPlayer&&(phase==="aim"||phase==="ballInHand"||phase==="over"))return;
-  m.power=Math.max(0,Math.min(1,m.power));
+  // só vale tacada de quem está na vez, uma vez só, com números que existem
+  const near=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,top=MAX_SHOT*1.2;
+  if(m.g!==gameNo||!Number.isFinite(m.angle)||!near(m.power,0,1))return;
+  if(!Array.isArray(m.v)||m.v.length!==5||!m.v.every(v=>near(v,-top,top))||hyp(m.v[0],m.v[1])>MAX_SHOT+1)return;
+  if(!m.cue||!near(m.cue.x,FL-6,FR+6)||!near(m.cue.y,FT-6,FB+6))return;
   const sp=m.spin||{},c1=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;m.spin={x:c1(sp.x),y:c1(sp.y)};
-  if(!m.cue||!Number.isFinite(m.cue.x)||!Number.isFinite(m.cue.y))m.cue=null;
-  remoteAim=null;remoteStrike=null;shoot(m.angle,m.power,m.spin,m.cue);return;}
+  if(document.hidden&&phase==="rolling")settle();
+  if(m.no!==shotNo+1+shotQueue.length)return; // repetida, ou falta uma no meio (a conferência resolve)
+  if(phase==="rolling"){shotQueue.push(m);return;} // minha mesa ainda rola: espera a vez
+  if(turn===myPlayer||phase==="over")return;
+  remoteShot(m);return;}
  if(m.t==="snapshot"){applySnapshot(m.snap);return;}
  if(m.t==="rematch"){
-  if(isHost){newGame(1-breaker);sendMsg({t:"snapshot",snap:snapshot()});
+  if(isHost&&phase==="over"){newGame(1-breaker);saveRoom();sendMsg({t:"snapshot",snap:snapshot()});
    toast(named("revanche! Jogador "+(turn+1)+" sai"));}
   return;
  }
 }
+/* conferência: os dois batimentos levam o número da tacada. Se ficarem
+   diferentes por alguns segundos, uma mensagem se perdeu: reenvia. */
+let syncBad=0,byeSeq=0,roomFull=false;
+const atRest=()=>phase!=="rolling"&&!strikeAnim;
+function checkSync(m){
+ if(!connected||!Number.isFinite(m.n))return;
+ if(!m.rest||!atRest()||(m.n===shotNo&&m.g===gameNo)){syncBad=0;return;}
+ const now=Date.now();
+ if(!syncBad){syncBad=now;return;}
+ if(now-syncBad<4000)return;
+ syncBad=0;
+ if(isHost){if(m.g!==gameNo||m.n<shotNo)sendMsg({t:"snapshot",snap:snapshot()});}
+ else if(m.g===gameNo&&lastShot&&lastShot.no===shotNo&&m.n===shotNo-1)sendMsg({t:"shot",...lastShot});
+ else sendMsg({t:"sync"});
+}
+/* sala guardada na aba: abrir o WhatsApp pode fazer o celular descartar a página */
+function saveRoom(){
+ if(!isHost||mode!=="online")return;
+ try{sessionStorage.setItem("cacapa_sala",JSON.stringify({code:roomCode,at:Date.now(),started,peerId,peerName,snap:snapshot()}));}catch(e){}
+}
+function forgetRoom(){try{sessionStorage.removeItem("cacapa_sala");}catch(e){}}
+function goHome(){forgetRoom();location.replace(location.href.split(/[?#]/)[0]);}
+let leaveAt=0;
+function leaveRoom(){
+ if(Date.now()-leaveAt>3000){leaveAt=Date.now();toast("toque de novo pra sair da partida");return;}
+ sendMsg({t:"bye"});setTimeout(goHome,250);
+}
+function resumeRoom(){
+ let r=null;try{r=JSON.parse(sessionStorage.getItem("cacapa_sala"));}catch(e){}
+ if(!r||!/^[A-Z2-9]{6}$/.test(r.code)||!r.snap||!(Date.now()-r.at<7200000))return false;
+ openRoom(r.code);started=!!r.started;peerName=cleanName(r.peerName);
+ if(started&&typeof r.peerId==="string")peerId=r.peerId; // reconhece o amigo que ficou na sala
+ applySnapshot(r.snap);
+ if(started){$("wait").classList.add("hidden");toast("sala "+roomCode+" de volta — esperando teu amigo");}
+ return true;
+}
 function startHeartbeat(){
  clearInterval(pingTimer);clearInterval(presenceTimer);lastSeen=Date.now();
- const beat=()=>sendMsg({t:isHost?"presence":"ping"});
+ const beat=()=>{if(document.hidden&&phase==="rolling")settle();sendMsg({t:isHost?"presence":"ping"});};
  beat();presenceTimer=setInterval(beat,3000);
  pingTimer=setInterval(()=>{
   if(connected&&Date.now()-lastSeen>15000)handleDrop();
@@ -2244,17 +2352,18 @@ async function hostConnect(isReconnect){
  updateDiag();
  if(anyReady()){
   if(!connected)
-   $("waitStatus").textContent="sala pronta! Toca no botão verde, manda o convite e espera ele entrar…";
+   $("waitStatus").textContent="sala pronta! Mande o convite e espere ele entrar…";
   else if(isReconnect)toast("reconectado na sala "+roomCode);
  }else{
   $("waitStatus").textContent="não consegui abrir a sala — confere a internet e toca em tentar de novo";
   $("btnRetryWait").classList.remove("hidden");
  }
 }
-function createRoom(){
+function createRoom(){openRoom(genCode());saveRoom();}
+function openRoom(code){
  audio();stopNet();$("toast").classList.add("hidden");
  score=[0,0];peerName="";
- roomCode=genCode();isHost=true;myPlayer=0;mode="online";connected=false;peerId=null;
+ roomCode=code;started=false;byeSeq=0;isHost=true;myPlayer=0;mode="online";connected=false;peerId=null;
  joinStartedAt=0;newGame(0); // mesa montada atras da tela de convite
  $("menu").classList.add("hidden");$("wait").classList.remove("hidden");
  $("waitCode").textContent=roomCode;
@@ -2271,8 +2380,9 @@ async function joinRoom(code,reconnect){
   return;
  }
  stopNet();
- roomCode=extracted;isHost=false;myPlayer=1;mode="online";
- if(!reconnect)connected=false;
+ forgetRoom();
+ roomCode=extracted;isHost=false;myPlayer=1;mode="online";phase="menu";
+ clearTable();gameNo=0;score=[0,0];peerName="";peerId=null;byeSeq=0;roomFull=false;connected=false;
  $("btnRetryJoin").classList.add("hidden");
  $("btnCreate2").classList.add("hidden");
  $("menu").classList.add("hidden");
@@ -2285,7 +2395,7 @@ async function joinRoom(code,reconnect){
  const sayHello=()=>sendMsg({t:"hello",reconnect:!!reconnect});
  sayHello();clearInterval(helloTimer);helloTimer=setInterval(sayHello,1500);
  const deadline=Date.now()+26000; // rede movel lenta: paciencia, mas sem travar pra sempre
- while(gen===netGen&&!connected&&Date.now()<deadline){
+ while(gen===netGen&&!connected&&!roomFull&&Date.now()<deadline){
   const left=Math.max(0,Math.round((deadline-Date.now())/1000));
   const txt=hostSeenAt&&Date.now()-hostSeenAt<8000
    ?"achei a sala — entrando…"
@@ -2298,10 +2408,10 @@ async function joinRoom(code,reconnect){
  clearInterval(helloTimer);
  if(connected||gen!==netGen)return;
  const diag=diagText();
- stopNet();mode="menu";
+ stopNet();mode="menu";phase="menu";
  $("joining").classList.add("hidden");
  $("menu").classList.remove("hidden");
- $("menuStatus").textContent="Não achei essa sala 😕 O convite pode ter expirado "+
+ $("menuStatus").textContent=roomFull?"Essa sala já tem dois jogadores.":"Não achei essa sala 😕 O convite pode ter expirado "+
   "ou teu amigo já saiu. Tenta de novo — ou cria a tua sala e manda o convite pra ele.";
  $("menuDiag").textContent=diag+" · sem resposta da sala "+roomCode;
  $("btnRetryJoin").classList.remove("hidden");
@@ -2322,7 +2432,7 @@ $("btnRetryJoin").addEventListener("click",()=>joinRoom(roomCode));
 $("btnSolo").addEventListener("click",()=>{audio();startSolo();toast("treino livre — sem vez, sem falta, atire à vontade");});
 $("btnCreate").addEventListener("click",createRoom);
 $("btnCreate2").addEventListener("click",createRoom);
-$("btnCancelJoin").addEventListener("click",()=>location.reload());
+$("btnCancelJoin").addEventListener("click",goHome);
 $("btnJoin").addEventListener("click",()=>joinRoom($("codeInput").value));
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom($("codeInput").value);});
 /* ---- tela cheia: botão no menu e na partida; sem suporte, some ---- */
@@ -2358,10 +2468,10 @@ $("btnUpdate").addEventListener("click",()=>{
  u.searchParams.set("t",Date.now());location.replace(u.toString());
 });
 $("btnLocal").addEventListener("click",()=>{
- mode="local";myPlayer=null;$("menu").classList.add("hidden");newGame(0);
+ mode="local";myPlayer=null;score=[0,0];$("menu").classList.add("hidden");newGame(0);
  toast("2 jogadores no mesmo celular — revezem a vez");
 });
-$("btnCancelWait").addEventListener("click",()=>location.reload());
+$("btnCancelWait").addEventListener("click",goHome);
 $("btnCopy").addEventListener("click",async()=>{
  const link=inviteLink();
  try{await navigator.clipboard.writeText(link);
@@ -2370,11 +2480,11 @@ $("btnCopy").addEventListener("click",async()=>{
 });
 $("btnRematch").addEventListener("click",()=>{
  if(mode==="online"){
-  if(isHost){newGame(1-breaker);sendMsg({t:"snapshot",snap:snapshot()});}
+  if(isHost){if(phase!=="over")return;newGame(1-breaker);saveRoom();sendMsg({t:"snapshot",snap:snapshot()});}
   else{$("overStatus").textContent="pedindo revanche…";sendMsg({t:"rematch"});}
  }else newGame(1-breaker);
 });
-$("btnMenu2").addEventListener("click",()=>location.reload());
+$("btnMenu2").addEventListener("click",()=>{if(mode==="online"){sendMsg({t:"bye"});setTimeout(goHome,250);}else goHome();});
 
 /* ============ autoteste de física (?autoteste=1) ============ */
 function simSeconds(sec){const n=Math.round(sec*480);for(let i=0;i<n;i++)substep(1/480);}
@@ -2486,12 +2596,6 @@ function frame(now){
   if(remoteStrike){remoteStrike.t+=dt/0.11;if(remoteStrike.t>1.6)remoteStrike=null;}
   if(phase==="rolling"){
    if(freeze>0)freeze-=dt;else stepPhysics(dt);
-   // quem tacou manda posicoes durante o rolamento (throttle na rota segura)
-   if(mode==="online"&&connected&&shotInfo&&shotInfo.shooter===myPlayer&&
-      now-lastRollSent>450){
-    lastRollSent=now;
-    sendMsg({t:"roll",balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,vx:b.vx,vy:b.vy,sx:b.sx||0,sy:b.sy||0,wz:b.wz||0,active:b.active}))});
-   }
   }
   // watchdog: bolas paradas nao ficam presas fora da mira
   if(mode!=="menu"&&phase!=="over"&&allStopped()&&!strikeAnim){
@@ -2515,7 +2619,7 @@ const params=new URLSearchParams(location.search);
 if(params.get("sala")){
  $("codeInput").value=params.get("sala").toUpperCase();
  joinRoom(params.get("sala"));
-}
+}else if(!params.get("solo")&&!params.get("teste"))resumeRoom();
 if(params.get("teste")==="1"){mode="local";$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
