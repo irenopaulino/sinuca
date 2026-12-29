@@ -6,11 +6,11 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Sinuca Online — versão 13</title>
+<title>Sinuca Online — versão 14</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10251a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none}
-#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,20,13,.82);z-index:10;padding:16px}
 .panel{background:linear-gradient(160deg,#14532d,#0b3520);border:2px solid #b98a4a;border-radius:18px;padding:14px 20px 18px;max-width:420px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.55);max-height:94vh;overflow:auto}
 h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
@@ -41,7 +41,6 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
 #banner .msg{font-size:10.5px;opacity:.8;line-height:1.25}
 .mini{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;font-size:9px;font-weight:900;color:#111;background:#fff;border:2px solid rgba(0,0,0,.35);margin:1px 1px;vertical-align:middle}
 #powerWrap{position:fixed;right:4px;top:56px;width:40px;height:52vh;min-height:230px;z-index:8;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.35);border-radius:12px;touch-action:none;display:flex;flex-direction:column;align-items:center;padding:5px 3px;user-select:none;-webkit-user-select:none}
-#powerWrap:before{content:"";position:absolute;inset:-4px -2px -4px -18px}
 #powerWrap .plabel{font-size:9px;font-weight:900;letter-spacing:.5px}
 #powerTrack{flex:1;width:20px;background:rgba(255,255,255,.20);border-radius:8px;position:relative;overflow:hidden;margin:5px 0}
 #powerFill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(to top,#37d67a,#f5c542 60%,#e33)}
@@ -78,7 +77,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  <div class="panel">
   <h1>🎱 SINUCA</h1>
   <p class="sub">sinuca online, cada um no seu celular</p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 13</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 14</p>
   <button class="btn create" id="btnCreate">👥 CRIAR SALA E CONVIDAR</button>
   <div class="small">você cria a sala e manda o convite no WhatsApp.<br>Teu amigo só toca no link e já entra — sem digitar código, sem instalar nada.</div>
   <button class="btn" id="btnSolo" style="font-size:20px;padding:14px">🎱 JOGAR SOZINHO</button>
@@ -95,7 +94,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <p class="small" id="menuDiag"></p>
   <button class="btn alt hidden" id="btnRetryJoin">TENTAR DE NOVO</button>
   <button class="btn create hidden" id="btnCreate2">👥 CRIAR MINHA SALA</button>
-  <p class="small">arraste ← → pra girar a mira · puxe a FORÇA pra baixo e solte: o taco recua e bate na branca</p>
+  <p class="small">toque na mesa pra apontar o taco pra onde quer tacar · puxe a FORÇA pra baixo e solte</p>
  </div>
 </div>
 
@@ -106,7 +105,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <button class="btn whats" id="btnWhats">💬 MANDAR CONVITE NO WHATSAPP</button>
   <button class="btn alt" id="btnCopy">📋 COPIAR LINK</button>
   <div id="waitLink"></div>
-  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 13</p>
+  <p class="small">código da sala (reserva): <span class="code" id="waitCode">-----</span> · versão 14</p>
   <button class="btn hidden" id="btnRetryWait">TENTAR DE NOVO</button>
   <p class="status" id="waitStatus">esperando ele entrar…</p>
   <p class="small" id="waitDiag"></p>
@@ -120,7 +119,7 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
   <p class="sub" style="font-size:19px;font-weight:800">entrando na sala do teu amigo…</p>
   <p class="status" id="joiningStatus">conectando…</p>
   <p class="small" id="joiningDiag"></p>
-  <p class="small" style="font-weight:900;color:#ffe259">versão 13</p>
+  <p class="small" style="font-weight:900;color:#ffe259">versão 14</p>
   <button class="btn ghost" id="btnCancelJoin">cancelar</button>
  </div>
 </div>
@@ -135,12 +134,12 @@ h1{margin:0 0 2px;font-size:30px;letter-spacing:1px}
  </div>
 </div>
 
-<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 13</b></div></div>
+<div id="banner" class="hidden"><div class="who" id="bannerWho"></div><div class="turn" id="bannerTurn"></div><div class="grp" id="bannerGrp"></div><div class="msg"><span id="bannerMsg"></span> · <b>versão 14</b></div></div>
 <div id="powerWrap" class="hidden" title="Força: puxe pra baixo e solte"><div class="plabel">FORÇA</div><div id="powerTrack"><div id="powerFill"></div></div><div class="phint">puxe ↓</div></div>
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL" title="Ajuste fino da mira ◀" aria-label="Ajuste fino da mira para a esquerda">◀</button><button class="ctl" id="btnFineR" title="Ajuste fino da mira ▶" aria-label="Ajuste fino da mira para a direita">▶</button><button class="ctl small" id="btnSpinCtl" title="Efeito: onde o taco bate na branca" aria-label="Efeito">◎</button><button class="ctl" id="btnMuteCtl" title="Som ligado/desligado" aria-label="Som">🔊</button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart" title="Recomeçar" aria-label="Recomeçar">↻</button><button class="ctl" data-solo="back" title="Bolas de volta" aria-label="Bolas de volta">🎱</button><button class="ctl" data-solo="menu" title="Voltar ao menu" aria-label="Voltar ao menu">←</button></div>
 <button id="btnFs" class="hidden" title="Tela cheia" aria-label="Tela cheia">⛶</button>
-<div id="hint" class="hidden">arraste ← → pra girar a mira · puxe FORÇA ↓ e solte!</div>
+<div id="hint" class="hidden">👆 toque na mesa pra apontar · puxe FORÇA ↓ e solte!</div>
 <div id="spinModal" class="hidden"><div id="spinBox"><div style="font-weight:900;font-size:18px">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
 <div id="toast" class="hidden"></div>
@@ -1202,8 +1201,25 @@ function draw(){
 /* ============ controles ============ */
 let drag=null; // {kind:'aim'|'power'|'place'|'spin'|'fine',id,startX,startY,startAngle}
 function canPlay(){return mode!=="menu"&&myTurn()&&!strikeAnim&&(phase==="aim"||phase==="ballInHand");}
+/* MIRA v14 (direta, espacial): tocar/arrastar NA MESA aponta o taco do
+   centro da branca NA DIRECAO DO DEDO — apontar pra bola/caçapa que
+   quer. A v13 girava um volante invisivel (arrasto incremental
+   horizontal 51,6 graus/100px, vertical peso 0,55): o dedo nao tinha
+   relacao com o alvo, sensivel demais pra ajustar, travada de
+   entender. Agora: sem suavizacao, sem atraso, mesmo frame; soltar
+   mantem a mira; ajuste fino ◀ ▶ continua. Zona morta pequena ao
+   redor da branca (dedo em cima dela nao tem direcao legivel): dentro
+   dela mantem o angulo atual ate o dedo sair. Mesmo caminho de codigo
+   P1/P2/solo, retrato/paisagem (toLogical desfaz a rotacao da mesa). */
+function pointAimAt(clientX,clientY){
+ const p=toLogical(clientX,clientY),c=cue();
+ const dx=p.x-c.x,dy=p.y-c.y;
+ if(Math.hypot(dx,dy)<R*2.2)return false; // em cima da branca: mantem
+ aimAngle=Math.atan2(dy,dx);
+ return true;
+}
 cv.addEventListener("pointerdown",e=>{
- audio();
+ audio();e.preventDefault();
  if(spinOpen)return;
  if(!canPlay())return;
  const p=toLogical(e.clientX,e.clientY);
@@ -1211,17 +1227,9 @@ cv.addEventListener("pointerdown",e=>{
  if(phase==="ballInHand"){
   drag={kind:"place",id:e.pointerId};moveCueTo(p);return;
  }
- // MIRA v13 (padrao 8 Ball Pool): arrastar o dedo em qualquer lugar da
- // mesa gira o taco ao redor da branca, DIRETO e no mesmo frame.
- // Incremental (delta de cada movimento), sem ancora no ponto inicial,
- // sem suavizacao, sem inercia, sem eixo morto: horizontal e o eixo
- // principal (direita = horario, esquerda = anti-horario, em pixels
- // fisicos da tela — retrato e paisagem o gesto e o mesmo) e o vertical
- // ajuda (baixo = horario, cima = anti). 100px horizontais ~ 52 graus,
- // igual pros dois jogadores. Mesmo caminho de codigo P1/P2/solo.
- drag={kind:"aim",id:e.pointerId,lastX:e.clientX,lastY:e.clientY};
+ drag={kind:"aim",id:e.pointerId};
+ if(pointAimAt(e.clientX,e.clientY))sendAimThrottled();
 });
-const AIM_RAD_PER_PX=0.0090; // 100px -> 0,90 rad -> ~52 graus
 function normAngle(a){
  while(a>Math.PI)a-=Math.PI*2;
  while(a<-Math.PI)a+=Math.PI*2;
@@ -1229,16 +1237,14 @@ function normAngle(a){
 }
 cv.addEventListener("pointermove",e=>{
  if(!drag||drag.id!==e.pointerId)return;
+ e.preventDefault();
  if(drag.kind==="aim"){
   if(!canPlay()||phase!=="aim")return;
   const evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)
    ?e.getCoalescedEvents():[e];
-  for(const ev of evs){
-   const dx=ev.clientX-drag.lastX,dy=ev.clientY-drag.lastY;
-   drag.lastX=ev.clientX;drag.lastY=ev.clientY;
-   aimAngle=normAngle(aimAngle+(dx+dy*0.55)*AIM_RAD_PER_PX);
-  }
-  sendAimThrottled();
+  let mudou=false;
+  for(const ev of evs)mudou=pointAimAt(ev.clientX,ev.clientY)||mudou;
+  if(mudou)sendAimThrottled();
  }else if(drag.kind==="place"){
   moveCueTo(toLogical(e.clientX,e.clientY));sendAimThrottled();
  }
@@ -1247,7 +1253,11 @@ function endDrag(e){
  if(!drag||drag.id!==e.pointerId)return;
  const wasAim=drag.kind==="aim";
  drag=null;
- if(wasAim)sendAimThrottled(true); // amigo recebe o angulo final exato
+ if(wasAim){
+  // angulo final garantido: o ponto onde o dedo soltou manda
+  if(e.type==="pointerup")pointAimAt(e.clientX,e.clientY);
+  sendAimThrottled(true);
+ }
 }
 cv.addEventListener("pointerup",endDrag);
 cv.addEventListener("pointercancel",endDrag);
@@ -1431,7 +1441,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v3/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v3-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=13&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=14&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["🎱 Vem jogar sinuca comigo!",
@@ -2120,8 +2130,8 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:13,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
- newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,
+window.__sinuca={version:14,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+ newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
  audioState:()=>({state:AC?AC.state:"none",unlocked:audioUnlocked,voices,
