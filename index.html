@@ -121,7 +121,7 @@ h1{margin:0;font-size:34px;font-weight:800;letter-spacing:4px;text-transform:upp
   <p class="small" id="menuDiag"></p>
   <button class="btn alt hidden" id="btnRetryJoin">TENTAR DE NOVO</button>
   <button class="btn create hidden" id="btnCreate2"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>CRIAR MINHA SALA</button>
-  <p class="small">toque na mesa pra apontar o taco pra onde quer tacar · puxe a FORÇA pra baixo e solte</p>
+  <p class="small">segure o taco por trás da branca e gire pra mirar · puxe a FORÇA pra baixo e solte</p>
  </div>
 </div>
 
@@ -166,8 +166,8 @@ h1{margin:0;font-size:34px;font-weight:800;letter-spacing:4px;text-transform:upp
 <div id="ctrls" class="hidden"><button class="ctl" id="btnFineL" title="Ajuste fino da mira ◀" aria-label="Ajuste fino da mira para a esquerda"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button><button class="ctl" id="btnFineR" title="Ajuste fino da mira ▶" aria-label="Ajuste fino da mira para a direita"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button><button class="ctl" id="btnSpinCtl" title="Efeito: onde o taco bate na branca" aria-label="Efeito"><span class="cueball"><i id="spinMini"></i></span></button><button class="ctl" id="btnMuteCtl" title="Som ligado/desligado" aria-label="Som"><svg class="ic on"><use href="#i-sound"/></svg><svg class="ic off"><use href="#i-mute"/></svg></button></div>
 <div id="soloCtrls" class="hidden"><button class="ctl" data-solo="restart" title="Recomeçar" aria-label="Recomeçar"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg></button><button class="ctl" data-solo="back" title="Bolas de volta" aria-label="Bolas de volta"><svg class="ic" aria-hidden="true"><use href="#i-rack"/></svg></button><button class="ctl" data-solo="menu" title="Voltar ao menu" aria-label="Voltar ao menu"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button></div>
 <button id="btnFs" class="hidden" title="Tela cheia" aria-label="Tela cheia"><svg class="ic" aria-hidden="true"><use href="#i-full"/></svg></button>
-<div id="hint" class="hidden">Toque na mesa pra apontar · puxe FORÇA ↓ e solte!</div>
-<div id="spinModal" class="hidden"><div id="spinBox"><div id="spinTitle">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = curva</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
+<div id="hint" class="hidden">Segure o taco por trás e gire · puxe FORÇA ↓ e solte!</div>
+<div id="spinModal" class="hidden"><div id="spinBox"><div id="spinTitle">onde o taco bate na branca</div><div id="spinBall"><div id="spinDot"></div></div><div class="small">alto = segue · baixo = puxa pra trás · lado = muda a saída na tabela</div><button class="btn" id="btnSpinClose" style="margin-top:10px">PRONTO</button></div></div>
 <button id="placeBtn" class="hidden">SOLTAR A BRANCA AQUI ✓</button>
 <div id="toast" class="hidden"></div>
 
@@ -184,12 +184,21 @@ const POCKETS=[
  {x:FL-4,y:FB+4,r:18.5},{x:(FL+FR)/2,y:FB+8,r:19.5},{x:FR+4,y:FB+4,r:18.5}];
 const COLORS={1:"#f7c948",2:"#2456c8",3:"#d92b2b",4:"#6b2fa0",5:"#f07818",6:"#178a4c",7:"#8a2b3a",8:"#151515",
  9:"#f7c948",10:"#2456c8",11:"#d92b2b",12:"#6b2fa0",13:"#f07818",14:"#178a4c",15:"#8a2b3a"};
-const FRICTION=105;          // desaceleração do pano px/s²
-const REST_BALL=0.985;        // restituição bola-bola
+const FRICTION=72;           // rolando: desaceleração do pano px/s²
+const SLIDE=700;             // deslizando: atrito px/s² (até a bola passar a rolar)
+const REST_BALL=0.96;         // restituição bola-bola
 const REST_RAIL=0.78;        // restituição da tabela
-const MAX_SHOT=1650;         // velocidade máxima da tacada px/s
+const MAX_SHOT=2800;         // velocidade máxima da tacada px/s
 const STOP_V=7;              // abaixo disso a bola para de vez
 
+/* bocas: canto = nariz/fundo da tabela a A/B da quina; meio = M/N do centro */
+const JAW_A=27,JAW_B=12,JAW_M=22,JAW_N=17;
+const CUSHIONS=(()=>{const MID=(FL+FR)/2,l=[];
+ for(const [y,o] of[[FT,-16],[FB,16]]){
+  l.push([[FL+JAW_B,y+o],[FL+JAW_A,y],[MID-JAW_M,y],[MID-JAW_N,y+o]]);
+  l.push([[MID+JAW_N,y+o],[MID+JAW_M,y],[FR-JAW_A,y],[FR-JAW_B,y+o]]);}
+ for(const [x,o] of[[FL,-16],[FR,16]])l.push([[x+o,FT+JAW_B],[x,FT+JAW_A],[x,FB-JAW_A],[x+o,FB-JAW_B]]);
+ return l;})();
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 const $=id=>document.getElementById(id);
 let view={w:0,h:0,scale:1,portrait:false,cx:0,cy:0};
@@ -255,15 +264,12 @@ function ballQ(n){ // orientação inicial variada, determinística por número
  return qMul(qAxis(0,1,0,((n*23)%70-35)*Math.PI/180),
              qAxis(1,0,0,((n*17)%50-25)*Math.PI/180));}
 function rollBall(b,h){
- const sp=Math.hypot(b.vx,b.vy);
- if(sp<0.5)return;
+ const sx=b.sx||0,sy=b.sy||0,sp=Math.hypot(sx,sy),wz=b.wz||0;
+ if(sp<0.5&&Math.abs(wz)<1)return;
  if(!b.q)b.q=ballQ(b.n);
- // rolamento sem deslizar: eixo perpendicular à velocidade, ângulo = distância/raio
- let k=1;
- if(b.n===0)k=1+cueSpin.y*0.45; // rosca alto/baixo acelera/freia o giro visual da branca
- const ang=sp*h/R*k;
- // velocidade matemática (vx,-vy); eixo = Z × v = (vy, vx) normalizado
- b.q=qMul(qAxis(b.vy,b.vx,0,ang),b.q);
+ // eixo perpendicular ao giro; puxada gira ao contrário, deslizando gira menos
+ if(sp>=0.5)b.q=qMul(qAxis(sy,sx,0,sp*h/R),b.q);
+ if(wz)b.q=qMul(qAxis(0,0,1,wz*h/R),b.q); // efeito lateral
  const l=Math.hypot(b.q.w,b.q.x,b.q.y,b.q.z);
  b.q={w:b.q.w/l,x:b.q.x/l,y:b.q.y/l,z:b.q.z/l};
 }
@@ -438,70 +444,57 @@ function updateRolling(){
 /* bolas redondas, todas com a mesma massa e o mesmo comportamento:
    colisão troca a componente normal (corte sai na tangente),
    atrito do pano, tabela devolve perdendo força, caçapa sem ímã. */
-let cueSpin={x:0,y:0},cueSpinDir={x:1,y:0},spinApplied=false;
+/* cada bola tem velocidade (vx,vy) e giro (sx,sy = velocidade que ela teria
+   rolando sem escorregar). Enquanto os dois diferem ela DESLIZA; depois rola.
+   Daí saem parar seco, puxar, seguir e a curva depois do contato. wz = efeito
+   lateral, que muda a saída na tabela. */
 function shoot(angle,pw,sp,cuePos){
  const c=cue();
  if(cuePos){c.x=cuePos.x;c.y=cuePos.y;}
  c.active=true;
- const v=120+pw*(MAX_SHOT-120);
+ // barra: fina no fraco, forte no fim
+ const v=120+Math.pow(pw,1.7)*(MAX_SHOT-120),ex=sp?sp.x:0,ey=sp?sp.y:0;
  c.vx=Math.cos(angle)*v;c.vy=Math.sin(angle)*v;
- cueSpin={x:sp?sp.x:0,y:sp?sp.y:0};
- cueSpinDir={x:Math.cos(angle),y:Math.sin(angle)};
- spinApplied=false;
+ c.sx=c.vx*ey*1.1;c.sy=c.vy*ey*1.1; // tacada alta/baixa
+ c.wz=ex*v*0.7;
  shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:turn,
    clearedBefore:groups[turn]?remaining(turn).length===0:false};
  phase="rolling";power=0;remoteAim=null;
  sfx.cue(pw);
 }
-function allStopped(){return balls.every(b=>!b.active||(b.vx===0&&b.vy===0));}
+function allStopped(){return balls.every(b=>!b.active||(b.vx===0&&b.vy===0&&!b.sx&&!b.sy));}
 
 function stepPhysics(dt){
  const steps=Math.max(1,Math.ceil(dt/(1/480))),h=dt/steps;
  for(let s=0;s<steps;s++)substep(h);
  if(phase==="rolling"&&allStopped())resolveShot();
 }
+function moveBall(b,h){
+ let sx=b.sx||0,sy=b.sy||0;
+ const ux=b.vx-sx,uy=b.vy-sy,u=Math.hypot(ux,uy);
+ if(u>SLIDE*3.5*h){ // deslizando: o atrito freia a bola e acerta o giro
+  const k=SLIDE*h/u;
+  b.vx-=ux*k;b.vy-=uy*k;sx+=ux*k*2.5;sy+=uy*k*2.5;
+ }else{ // rolando
+  b.vx=(5*b.vx+2*sx)/7;b.vy=(5*b.vy+2*sy)/7;
+  const sp=Math.hypot(b.vx,b.vy),ns=Math.max(0,sp-(FRICTION+sp*0.08)*h);
+  const k=sp>0&&ns>=STOP_V?ns/sp:0;
+  b.vx*=k;b.vy*=k;sx=b.vx;sy=b.vy;
+ }
+ b.sx=sx;b.sy=sy;
+ if(b.wz){b.wz*=Math.exp(-0.6*h);if(Math.abs(b.wz)<4||(!b.vx&&!b.vy))b.wz=0;}
+ b.x+=b.vx*h;b.y+=b.vy*h;
+ rollBall(b,h);
+}
 function substep(h){
  for(const b of balls){
   if(!b.active)continue;
-  const sp=Math.hypot(b.vx,b.vy);
-  if(sp>0){
-   // efeito lateral curva a branca de leve
-   if(b.n===0&&Math.abs(cueSpin.x)>0.02){
-    const px=-b.vy/sp,py=b.vx/sp,k=cueSpin.x*55*h;
-    b.vx+=px*k;b.vy+=py*k;
-   }
-   // atrito do pano: desaceleração constante + um pouco proporcional
-   const ns=Math.max(0,sp-FRICTION*h-sp*0.06*h);
-   if(ns<STOP_V&&sp<STOP_V+FRICTION*h){b.vx=0;b.vy=0;}
-   else{b.vx*=ns/sp;b.vy*=ns/sp;}
-   b.x+=b.vx*h;b.y+=b.vy*h;
-   rollBall(b,h); // número/faixa giram junto com o rolamento
-  }
-  // caçapas (boca real: rápida demais na quina não cai)
-  for(const p of POCKETS){
-   const d=Math.hypot(b.x-p.x,b.y-p.y),v=Math.hypot(b.vx,b.vy);
-   if(d<p.r&&(v<1050||d<p.r*0.55)){pocketBall(b);break;}
-   if(d<p.r+3&&v>=1050&&d>0.1){ // bateu na quina: ricocheteia pra fora
-    const nx=(b.x-p.x)/d,ny=(b.y-p.y)/d,vn=b.vx*nx+b.vy*ny;
-    if(vn<0){b.vx-=1.55*vn*nx;b.vy-=1.55*vn*ny;b.x=p.x+nx*(p.r+3);b.y=p.y+ny*(p.r+3);}
-    break;
-   }
-  }
+  if(b.vx||b.vy||b.sx||b.sy)moveBall(b,h);
+  for(const p of POCKETS)if(Math.hypot(b.x-p.x,b.y-p.y)<p.r){pocketBall(b);break;}
   if(!b.active)continue;
-  // tabelas (com vão nas caçapas)
-  const nearPocket=POCKETS.some(p=>Math.hypot(b.x-p.x,b.y-p.y)<p.r+16);
-  if(!nearPocket){
-   if(b.x<FL+R){b.x=FL+R;railBounce(b,"x",1);}
-   else if(b.x>FR-R){b.x=FR-R;railBounce(b,"x",-1);}
-   if(b.y<FT+R){b.y=FT+R;railBounce(b,"y",1);}
-   else if(b.y>FB-R){b.y=FB-R;railBounce(b,"y",-1);}
-  }else{
-   // quinas da caçapa: empurra pra dentro do campo se escapar
-   b.x=Math.max(FL-14,Math.min(FR+14,b.x));
-   b.y=Math.max(FT-14,Math.min(FB+14,b.y));
-   if((b.x<FL+R&&Math.abs(b.vx)>0&&b.x<FL-2)||(b.x>FR-R&&b.x>FR+2))b.vx*=-REST_RAIL*0.7;
-   if((b.y<FT+R&&b.y<FT-2)||(b.y>FB-R&&b.y>FB+2))b.vy*=-REST_RAIL*0.7;
-  }
+  for(const c of CUSHIONS)for(let i=0;i<3;i++)cushionHit(b,c[i],c[i+1]);
+  // segurança: passou por trás da linha das tabelas = caiu na caçapa
+  if(b.x<FL-6||b.x>FR+6||b.y<FT-6||b.y>FB+6)pocketBall(b);
  }
  // colisões bola-bola (massas iguais: troca a componente normal)
  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
@@ -509,43 +502,47 @@ function substep(h){
   if(!a.active||!b.active)continue;
   let dx=b.x-a.x,dy=b.y-a.y;const d2=dx*dx+dy*dy,min=2*R;
   if(d2>=min*min||d2===0)continue;
-  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,overlap=(min-d)/2;
+  // volta ao instante exato do toque, pra bola sair no ângulo que a mira mostra
+  const rvx=b.vx-a.vx,rvy=b.vy-a.vy,rv2=rvx*rvx+rvy*rvy,dv=dx*rvx+dy*rvy;
+  let t=0;
+  if(rv2>0&&dv<0&&(a.n===0||b.n===0)&&shotInfo&&shotInfo.firstHit===null)t=Math.min(h,(dv+Math.sqrt(Math.max(0,dv*dv-rv2*(d2-min*min))))/rv2);
+  if(t>0){a.x-=a.vx*t;a.y-=a.vy*t;b.x-=b.vx*t;b.y-=b.vy*t;dx=b.x-a.x;dy=b.y-a.y;}
+  const d=Math.hypot(dx,dy)||1,nx=dx/d,ny=dy/d,overlap=Math.max(0,(min-d)/2);
   a.x-=nx*overlap;a.y-=ny*overlap;b.x+=nx*overlap;b.y+=ny*overlap;
-  const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;
-  if(vn>=0)continue;
-  const imp=-(1+REST_BALL)/2*vn; // massas iguais
-  a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;
-  const impact=Math.abs(vn);
-  if(impact>25)sfx.ball(impact);
-  if(shotInfo&&phase==="rolling"){
-   if(a.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=b.n;
-   if(b.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=a.n;
+  const vn=rvx*nx+rvy*ny;
+  if(vn<0){
+   const imp=-(1+REST_BALL)/2*vn; // o giro de cada bola continua o mesmo
+   a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;
+   if(-vn>25)sfx.ball(-vn);
+   if(shotInfo&&phase==="rolling"){
+    if(a.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=b.n;
+    if(b.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=a.n;
+   }
   }
-  // efeito alto/baixo age no primeiro contato da branca
-  if(!spinApplied&&(a.n===0||b.n===0)&&Math.abs(cueSpin.y)>0.03){
-   spinApplied=true;
-   const c=cue(),k=cueSpin.y*impact*0.42;
-   c.vx+=cueSpinDir.x*k;c.vy+=cueSpinDir.y*k;
-  }
+  if(t>0){a.x+=a.vx*t;a.y+=a.vy*t;b.x+=b.vx*t;b.y+=b.vy*t;}
  }
- // efeito decai com o tempo
- cueSpin.x*=Math.exp(-0.55*h);cueSpin.y*=Math.exp(-0.8*h);
 }
-function railBounce(b,axis,dir){
- const vBefore=axis==="x"?Math.abs(b.vx):Math.abs(b.vy);
- if(axis==="x"){
-  b.vx=Math.abs(b.vx)*REST_RAIL*dir;   // tabela devolve perdendo força
-  b.vy=b.vy*0.92;                      // e come um pouco da tangente
-  if(b.n===0)b.vy+=cueSpin.x*140*dir;  // efeito lateral muda a saída
- }else{
-  b.vy=Math.abs(b.vy)*REST_RAIL*dir;
-  b.vx=b.vx*0.92;
-  if(b.n===0)b.vx+=-cueSpin.x*140*dir;
- }
- if(vBefore>60)sfx.rail(vBefore);
+function cushionHit(b,p,q){
+ const ax=p[0],ay=p[1],ex=q[0]-ax,ey=q[1]-ay;
+ const t=Math.max(0,Math.min(1,((b.x-ax)*ex+(b.y-ay)*ey)/(ex*ex+ey*ey)));
+ const dx=b.x-ax-ex*t,dy=b.y-ay-ey*t,d=Math.hypot(dx,dy);
+ if(d>=R||d===0)return;
+ const nx=dx/d,ny=dy/d;
+ b.x+=nx*(R-d);b.y+=ny*(R-d);
+ const vn=b.vx*nx+b.vy*ny;
+ if(vn>=0)return;
+ const tx=-ny,ty=nx,hit=-vn;
+ const out=hit*(0.82-0.12*Math.min(1,hit/1500));   // pancada forte perde mais
+ let vt=(b.vx*tx+b.vy*ty)*0.90;
+ if(b.wz){ // efeito lateral: direito sai pra direita de quem tacou
+  vt-=Math.sign(b.wz)*Math.min(Math.abs(b.wz)*0.3,hit*0.6);b.wz*=0.55;}
+ b.vx=nx*out+tx*vt;b.vy=ny*out+ty*vt;
+ const st=((b.sx||0)*tx+(b.sy||0)*ty)*0.85;        // a borracha come o giro
+ b.sx=nx*out*0.35+tx*st;b.sy=ny*out*0.35+ty*st;
+ if(hit>60)sfx.rail(hit);
 }
 function pocketBall(b){
- b.active=false;b.vx=0;b.vy=0;sfx.pocket();
+ b.active=false;b.vx=0;b.vy=0;b.sx=0;b.sy=0;b.wz=0;sfx.pocket();
  if(shotInfo&&phase==="rolling"){
   if(b.n===0)shotInfo.scratch=true;else shotInfo.pocketed.push(b.n);
  }
@@ -897,7 +894,7 @@ function buildTable(s){
  g.fillStyle="rgba(230,245,235,.34)";
  for(const px of[FL+190,MID,FR-210]){g.beginPath();g.arc(px,(FT+FB)/2,2.6,0,7);g.fill();}
  // ---- tabelas forradas, com as bocas chanfradas nas caçapas ----
- const A=21,B=7,M=25,N=20; // canto: nariz/fundo · meio: nariz/fundo
+ const A=JAW_A,B=JAW_B,M=JAW_M,N=JAW_N; // mesma geometria da física
  const cushions=[];
  for(const [y,out] of[[FT,-16],[FB,16]]){
   cushions.push({pts:[[FL+A,y],[MID-M,y],[MID-N,y+out],[FL+B,y+out]],h:true,y,out});
@@ -1064,86 +1061,43 @@ function drawFallbackCue(cx,cy,dx,dy,gap,ghost){
  ctx.lineTo(cx-dx*(gap+8),cy-dy*(gap+8));ctx.stroke();
  ctx.restore();
 }
+const CUE_LEN=430; // taco de 1,45 m numa mesa de 2,54 m
 function drawCueStick(cx,cy,dx,dy,gap,ghost,shownPower,spinOff){
- /* TACO completo atrás da branca: ponteira, virola, madeira afinando
-    com veio, empunhadura e butt. gap = distância da ponteira ao centro
-    da branca: recua puxando a FORÇA, avança e bate ao soltar.
-    Comprimento se ajusta ao espaço atrás da bola pra caber inteiro. */
  const player=ghost?(mode==="online"?1-(myPlayer===null?0:myPlayer):1-turn)
                    :(mode==="local"||mode==="solo"?turn:(myPlayer===null?0:myPlayer));
- const wrap=player===1?"#8c2b2b":"#24406e";       // J1 azul, J2 vermelho
- const wrapHi=player===1?"#c05050":"#4a6ea8";
- // espaço até a borda da tela atrás da branca
- let room=1e9;
- if(dx>0.01)room=Math.min(room,(cx-6)/dx); if(dx<-0.01)room=Math.min(room,(W-6-cx)/(-dx));
- if(dy>0.01)room=Math.min(room,(cy-6)/dy); if(dy<-0.01)room=Math.min(room,(H-6-cy)/(-dy));
- const L=Math.max(150,Math.min(310,room-gap));
- const off=spinOff?Math.max(-1,Math.min(1,spinOff.x||0))*R*0.55:0; // efeito lateral desloca a ponteira
- const px=-dy,py=dx;
- const tipX=cx-dx*gap+px*off,tipY=cy-dy*gap+py*off;
+ const accent=player===1?"#a83232":"#2f5796";       // J1 azul, J2 vermelho
+ const off=spinOff?Math.max(-1,Math.min(1,spinOff.x||0))*R*0.55:0;
+ const L=CUE_LEN,half=d=>2.7+3.9*d/L;              // ponteira 13 mm, cabo 31 mm
  ctx.save();
- if(ghost)ctx.globalAlpha=0.96;
- ctx.translate(tipX,tipY);ctx.rotate(Math.atan2(dy,dx));
- const half=t=>3.6+(8.6-3.6)*t; // meia-espessura: ponteira fina, butt grosso
- const seg=(x0,x1,c0,c1,c2)=>{ // trecho do taco com luz de cilindro
-  const h0=half(-x0/L),h1=half(-x1/L);
-  const gr=ctx.createLinearGradient(0,-Math.max(h0,h1),0,Math.max(h0,h1));
-  gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(1,c2);
-  ctx.fillStyle=gr;ctx.beginPath();
-  ctx.moveTo(x0,-h0);ctx.lineTo(x1,-h1);ctx.lineTo(x1,h1);ctx.lineTo(x0,h0);
-  ctx.closePath();ctx.fill();
- };
- // sombra no pano
- ctx.save();ctx.translate(4,7);ctx.fillStyle="rgba(0,0,0,.34)";
- ctx.beginPath();ctx.moveTo(0,-half(0));ctx.lineTo(-L,-half(1));
- ctx.lineTo(-L,half(1));ctx.lineTo(0,half(0));ctx.closePath();ctx.fill();ctx.restore();
- const joint=-L*0.60,wrapEnd=-L*0.93;
- seg(joint,-L,"#5a3a1c","#2e1c0c","#170d04");            // butt escuro por baixo
- seg(-20,joint,"#f0cd96","#d9a45e","#9c6a30");           // madeira clara afinando
- // veio da madeira
- ctx.save();ctx.beginPath();
- ctx.moveTo(-20,-half(20/L));ctx.lineTo(joint,-half(0.6));
- ctx.lineTo(joint,half(0.6));ctx.lineTo(-20,half(20/L));ctx.closePath();ctx.clip();
- ctx.lineWidth=1;
- for(let i=0;i<6;i++){
-  const yy=-4.5+i*1.9;
-  ctx.strokeStyle=i%2?"rgba(122,74,30,.4)":"rgba(255,232,190,.45)";
-  ctx.beginPath();ctx.moveTo(-20,yy*0.55);
-  ctx.bezierCurveTo(-L*0.25,yy*0.8+1.2,-L*0.45,yy-1.2,joint,yy);ctx.stroke();
- }
- ctx.restore();
- // anel da junta
- seg(joint+5,joint-5,"#e8e2d2","#b9ac8e","#6e6046");
- // empunhadura com enrolamento diagonal na cor do jogador
- seg(joint-5,wrapEnd,wrapHi,wrap,"#10131c");
- ctx.save();ctx.beginPath();
- const wh0=half(0.605),wh1=half(0.93);
- ctx.moveTo(joint-5,-wh0);ctx.lineTo(wrapEnd,-wh1);
- ctx.lineTo(wrapEnd,wh1);ctx.lineTo(joint-5,wh0);ctx.closePath();ctx.clip();
- ctx.strokeStyle="rgba(255,255,255,.28)";ctx.lineWidth=2.2;
- for(let x=joint-16;x>wrapEnd-14;x-=11){
-  ctx.beginPath();ctx.moveTo(x,-12);ctx.lineTo(x-9,12);ctx.stroke();
- }
- ctx.restore();
- // butt com losangos de madrepérola + borracha final
- seg(wrapEnd,-L+9,"#6e4a26","#3d2712","#1d1106");
- ctx.fillStyle="#f2e7ce";
- for(let i=0;i<3;i++){
-  const x=wrapEnd-9-i*13;if(x<-L+16)break;
-  ctx.save();ctx.translate(x,0);ctx.rotate(Math.PI/4);
-  ctx.fillRect(-3.4,-3.4,6.8,6.8);ctx.restore();
- }
- seg(-L+9,-L,"#3a3a3a","#161616","#000");                 // borracha do butt
- // virola de marfim + ponteira de couro azul
- seg(-7,-20,"#ffffff","#efe6d0","#b8a888");
- seg(0,-7,"#7fa8d8","#3a5a8c","#1c2f4c");
- // contorno e brilho correndo o taco
- ctx.strokeStyle="rgba(20,10,2,.55)";ctx.lineWidth=1.3;
- ctx.beginPath();ctx.moveTo(0,-half(0));ctx.lineTo(-L,-half(1));
- ctx.lineTo(-L,half(1));ctx.lineTo(0,half(0));ctx.closePath();ctx.stroke();
- ctx.strokeStyle="rgba(255,244,214,.5)";ctx.lineWidth=1.6;
- ctx.beginPath();ctx.moveTo(-9,-half(9/L)*0.55);
- ctx.lineTo(joint+8,-half(0.58)*0.55);ctx.stroke();
+ ctx.translate(cx-dx*gap-dy*off,cy-dy*gap+dx*off);ctx.rotate(Math.atan2(dy,dx));
+ const body=(a,b)=>{ctx.beginPath();ctx.moveTo(-a,-half(a));ctx.lineTo(-b,-half(b));
+  ctx.lineTo(-b,half(b));ctx.lineTo(-a,half(a));ctx.closePath();};
+ // sombra: encosta na ponta e se afasta pro cabo, que fica mais alto
+ ctx.fillStyle="rgba(0,8,5,.30)";ctx.beginPath();
+ ctx.moveTo(0,2-half(0));ctx.lineTo(-L,11-half(L));ctx.lineTo(-L,11+half(L));ctx.lineTo(0,2+half(0));
+ ctx.closePath();ctx.fill();
+ const part=(a,b,color)=>{ctx.fillStyle=color;body(a,b);ctx.fill();};
+ part(0,6,"#35628f");                 // couro com giz
+ part(6,18,"#f1ead6");                // virola
+ part(18,238,"#e2b877");              // ponteira de maple
+ part(238,246,"#b9b3a4");             // junta de metal
+ part(246,330,"#3b1c0e");             // antebraço de madeira escura
+ ctx.fillStyle="#e2b877";             // lanças incrustadas
+ for(const k of[-1,0,1]){ctx.beginPath();ctx.moveTo(-246,k*3.4-1.3);
+  ctx.lineTo(-(k?292:318),k*2.6);ctx.lineTo(-246,k*3.4+1.3);ctx.closePath();ctx.fill();}
+ part(330,404,"#17171a");             // linha do punho
+ ctx.strokeStyle="rgba(255,255,255,.13)";ctx.lineWidth=0.8;ctx.beginPath();
+ for(let d=333;d<402;d+=3){ctx.moveTo(-d,-half(d));ctx.lineTo(-d-1.5,half(d));}ctx.stroke();
+ part(322,330,accent);part(404,412,accent);
+ part(412,424,"#3b1c0e");part(424,L,"#0d0d0d");
+ ctx.strokeStyle="rgba(110,66,24,.28)";ctx.lineWidth=0.6;ctx.beginPath(); // veio
+ for(const k of[-0.5,0.1,0.55]){ctx.moveTo(-22,k*half(22));ctx.quadraticCurveTo(-120,k*half(120)+0.9,-236,k*half(236));}
+ ctx.stroke();
+ // volume de cilindro por cima de tudo
+ const cyl=ctx.createLinearGradient(0,-5.5,0,5.5);
+ cyl.addColorStop(0,"rgba(0,0,0,.42)");cyl.addColorStop(.3,"rgba(255,248,225,.42)");
+ cyl.addColorStop(.48,"rgba(255,248,225,.05)");cyl.addColorStop(1,"rgba(0,0,0,.55)");
+ ctx.fillStyle=cyl;body(0,L);ctx.fill();
  ctx.restore();
 }
 
@@ -1256,7 +1210,7 @@ function drawSpinPicker(){
  ctx.arc(cx+spin.x*r*0.72,cy-spin.y*r*0.72,13,0,7);ctx.fill();
  ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();
  ctx.fillStyle="#fff";ctx.font="700 14px system-ui";
- ctx.fillText("alto = segue · baixo = puxa pra trás · lado = curva",cx,cy+r+30);
+ ctx.fillText("alto = segue · baixo = puxa pra trás · lado = muda a saída na tabela",cx,cy+r+30);
 }
 function draw(){
  applyView();
@@ -1276,6 +1230,15 @@ function draw(){
    try{const c=cue();drawFallbackCue(c.x,c.y,1,0,R+13,!myTurn());}catch(_){}
   }
  }
+ if(followAnim&&phase==="rolling"){
+  const f=followAnim,t=(performance.now()-f.t0)/320;
+  if(t<1){
+   const go=R+1-(10+f.power*26)*(1-Math.pow(1-Math.min(1,t*2.2),3));
+   ctx.save();ctx.globalAlpha=1-Math.max(0,(t-0.5)*2);
+   drawCueStick(f.cue.x,f.cue.y,Math.cos(f.angle),Math.sin(f.angle),go,false,f.power,f.spin);
+   ctx.restore();
+  }else followAnim=null;
+ }
  if(phase==="ballInHand"&&mode!=="menu"&&myTurn()){
   const c=cue();
   ctx.strokeStyle=validCuePos(c.x,c.y)?"#7be495":"#ff5252";
@@ -1288,21 +1251,22 @@ function draw(){
 /* ============ controles ============ */
 let drag=null; // {kind:'aim'|'power'|'place'|'spin'|'fine',id,startX,startY,startAngle}
 function canPlay(){return mode!=="menu"&&myTurn()&&!strikeAnim&&(phase==="aim"||phase==="ballInHand");}
-/* MIRA v14 (direta, espacial): tocar/arrastar NA MESA aponta o taco do
-   centro da branca NA DIRECAO DO DEDO — apontar pra bola/caçapa que
-   quer. A v13 girava um volante invisivel (arrasto incremental
-   horizontal 51,6 graus/100px, vertical peso 0,55): o dedo nao tinha
-   relacao com o alvo, sensivel demais pra ajustar, travada de
-   entender. Agora: sem suavizacao, sem atraso, mesmo frame; soltar
-   mantem a mira; ajuste fino ◀ ▶ continua. Zona morta pequena ao
-   redor da branca (dedo em cima dela nao tem direcao legivel): dentro
-   dela mantem o angulo atual ate o dedo sair. Mesmo caminho de codigo
-   P1/P2/solo, retrato/paisagem (toLogical desfaz a rotacao da mesa). */
-function pointAimAt(clientX,clientY){
- const p=toLogical(clientX,clientY),c=cue();
- const dx=p.x-c.x,dy=p.y-c.y;
- if(Math.hypot(dx,dy)<R*2.2)return false; // em cima da branca: mantem
- aimAngle=Math.atan2(dy,dx);
+/* MIRA v15: pega o TAÇO por trás da branca e gira em volta dela, como na
+   mesa. O aim nunca pula no toque: só anda o quanto o dedo girar. Devagar
+   gira pouco (ajuste), rápido acompanha o dedo. */
+function fingerAngle(x,y){
+ const p=toLogical(x,y),c=cue();
+ return{a:Math.atan2(c.y-p.y,c.x-p.x),dist:Math.hypot(p.x-c.x,p.y-c.y),
+  behind:-((p.x-c.x)*Math.cos(aimAngle)+(p.y-c.y)*Math.sin(aimAngle))};
+}
+function turnCue(ev){
+ const f=fingerAngle(ev.clientX,ev.clientY),t=ev.timeStamp;
+ const move=Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y);
+ if(!move)return false;
+ const speed=move/Math.max(8,t-drag.t); // px/ms
+ const gain=(0.25+0.75*Math.max(0,Math.min(1,(speed-0.05)/0.45)))*Math.min(1,f.dist/60);
+ aimAngle=normAngle(aimAngle+normAngle(f.a-drag.a)*gain);
+ drag.a=f.a;drag.x=ev.clientX;drag.y=ev.clientY;drag.t=t;
  return true;
 }
 cv.addEventListener("pointerdown",e=>{
@@ -1314,8 +1278,9 @@ cv.addEventListener("pointerdown",e=>{
  if(phase==="ballInHand"){
   drag={kind:"place",id:e.pointerId};moveCueTo(p);return;
  }
- drag={kind:"aim",id:e.pointerId};
- if(pointAimAt(e.clientX,e.clientY))sendAimThrottled();
+ const f=fingerAngle(e.clientX,e.clientY);
+ if(f.behind<R){toast("segure o taco, atrás da branca");return;}
+ drag={kind:"aim",id:e.pointerId,a:f.a,x:e.clientX,y:e.clientY,t:e.timeStamp};
 });
 function normAngle(a){
  while(a>Math.PI)a-=Math.PI*2;
@@ -1330,7 +1295,7 @@ cv.addEventListener("pointermove",e=>{
   const evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)
    ?e.getCoalescedEvents():[e];
   let mudou=false;
-  for(const ev of evs)mudou=pointAimAt(ev.clientX,ev.clientY)||mudou;
+  for(const ev of evs)mudou=turnCue(ev)||mudou;
   if(mudou)sendAimThrottled();
  }else if(drag.kind==="place"){
   moveCueTo(toLogical(e.clientX,e.clientY));sendAimThrottled();
@@ -1340,11 +1305,7 @@ function endDrag(e){
  if(!drag||drag.id!==e.pointerId)return;
  const wasAim=drag.kind==="aim";
  drag=null;
- if(wasAim){
-  // angulo final garantido: o ponto onde o dedo soltou manda
-  if(e.type==="pointerup")pointAimAt(e.clientX,e.clientY);
-  sendAimThrottled(true);
- }
+ if(wasAim)sendAimThrottled(true);
 }
 cv.addEventListener("pointerup",endDrag);
 cv.addEventListener("pointercancel",endDrag);
@@ -1444,8 +1405,10 @@ function doShoot(){
  if(mode==="online"&&connected)sendMsg({t:"strike",angle:strikeAnim.angle,
    power:strikeAnim.power,spin:strikeAnim.spin,cue:strikeAnim.cue});
 }
+let followAnim=null; // o taco passa um pouco do ponto da branca e sai da mesa
 function finishStrike(){
  const s=strikeAnim;strikeAnim=null;shotsTaken++;
+ followAnim={t0:performance.now(),angle:s.angle,power:s.power,spin:s.spin,cue:s.cue};
  shoot(s.angle,s.power,s.spin,null);
  if(mode==="online")sendMsg({t:"shot",angle:s.angle,power:s.power,
    spin:s.spin,cue:s.cue});
@@ -1881,6 +1844,7 @@ function onNetMessage(m){
      if(d>18){b.x=sb.x;b.y=sb.y;}
      else{b.x+=(sb.x-b.x)*0.35;b.y+=(sb.y-b.y)*0.35;}
      if(Number.isFinite(sb.vx)&&Number.isFinite(sb.vy)){b.vx=sb.vx;b.vy=sb.vy;}
+     b.sx=+sb.sx||0;b.sy=+sb.sy||0;b.wz=+sb.wz||0;
      b.active=!!sb.active;
     }}
   }
@@ -2078,7 +2042,6 @@ function simSeconds(sec){const n=Math.round(sec*480);for(let i=0;i<n;i++)substep
 function onlyBalls(list){
  balls=list.map(b=>({n:b.n,x:b.x,y:b.y,vx:b.vx||0,vy:b.vy||0,active:true}));
  phase="rolling";shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:0,clearedBefore:false};
- cueSpin={x:0,y:0};spinApplied=true;
 }
 function runPhysicsTests(){
  muted=true;const out=[];const spd=b=>Math.hypot(b.vx,b.vy);
@@ -2188,7 +2151,7 @@ function frame(now){
    if(mode==="online"&&connected&&shotInfo&&shotInfo.shooter===myPlayer&&
       now-lastRollSent>450){
     lastRollSent=now;
-    sendMsg({t:"roll",balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,vx:b.vx,vy:b.vy,active:b.active}))});
+    sendMsg({t:"roll",balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,vx:b.vx,vy:b.vy,sx:b.sx||0,sy:b.sy||0,wz:b.wz||0,active:b.active}))});
    }
   }
   // watchdog: bolas paradas nao ficam presas fora da mira
