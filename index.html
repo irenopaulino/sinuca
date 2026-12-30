@@ -187,15 +187,15 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
 .marca{white-space:nowrap}@media (max-width:360px){#menu .marca{font-size:48px}#codeInput{font-size:15px}}
 #banner.many .p.on{opacity:1;box-shadow:0 2px 0 var(--team)}#banner .p.out{text-decoration:line-through;text-decoration-thickness:1px}
 #overScore{overflow-wrap:anywhere}
-@media (max-height:480px) and (min-width:640px){#menu #btnResume:not(.hidden)~.row{grid-column:auto}#menu .row .btn,#menu .row input{height:44px;padding:0 12px}
+@media (max-height:480px) and (min-width:640px){#menu .row .btn,#menu .row input{height:44px;padding:0 12px}
 #menu .btn{height:46px}#menu .marca{font-size:36px;margin-bottom:6px}
-#menu .name,#menu #btnResume,#menu #btnCreate,#menu #btnCpu,#menu #btnLocal{grid-column:auto}#menu .row{grid-column:1/-1}#menu #btnResume:not(.hidden)~.row{grid-column:auto}
+#menu .name,#menu #btnResume,#menu #btnCreate,#menu #btnCpu,#menu #btnChal,#menu #btnLocal{grid-column:auto}#menu .row{grid-column:auto}#menu #btnResume:not(.hidden)~.row{grid-column:1/-1}
 #ask .panel{max-width:640px}#askBtns{display:flex;gap:10px}#askBtns .btn{flex:1}
 #wait .panel{max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:center}#wait h1,#wait .status,#wait .lobby,#wait #btnStart,#wait #btnRetryWait{grid-column:1/-1}#wait .btn{margin:2px 0}#wait h1{font-size:22px}#wantRow{margin:4px 0}#wantRow button{height:42px}#waitDiag{display:none}}
 #overScore{white-space:pre-wrap}@media (max-width:360px){#btnShare{font-size:15px;padding:14px 6px}}
 #shareView{z-index:16}#shareImg{display:block;margin:0 auto;max-width:100%;max-height:56vh;border-radius:6px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 #askBtns .name{margin:0 0 8px}
-@media (max-height:480px) and (min-width:640px){#over .panel{max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}#over h1,#over .sub,#overScore,#btnMenu2,#over .status,#over .ad{grid-column:1/-1}#over .btn{margin:3px 0}}
+@media (max-height:480px) and (min-width:640px){#over .panel{max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}#over h1,#over .sub,#overScore,#over .links,#over .status,#over .ad{grid-column:1/-1}#over .btn{margin:3px 0}}
 </style>
 </head>
 <body>
@@ -208,6 +208,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
   <input class="name" id="nameMenu" maxlength="12" placeholder="seu nome" autocomplete="off" aria-label="Seu nome">
   <button class="btn hidden" id="btnResume"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg><span id="resumeTxt"></span></button>
   <button class="btn create" id="btnCreate"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Chamar amigos</button>
+  <button class="btn" id="btnChal">Desafio</button>
   <button class="btn" id="btnCpu">Contra o computador</button>
   <button class="btn alt" id="btnLocal">No mesmo celular</button>
   <div class="row">
@@ -260,8 +261,10 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
   <p class="sub" id="overSub"></p>
   <div id="overScore"></div>
   <button class="btn" id="btnRematch">Revanche</button>
-  <button class="btn create" id="btnShare"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Zoar com o resultado</button>
-  <button class="btn ghost" id="btnMenu2">voltar ao menu</button>
+  <button class="btn create" id="btnShare"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span id="shareTxt">Zoar com o resultado</span></button>
+  <div class="links"><button class="btn ghost hidden" id="btnChalImg">mandar imagem</button>
+  <button class="btn ghost hidden" id="btnChalNew">outra mesa</button>
+  <button class="btn ghost" id="btnMenu2">voltar ao menu</button></div>
   <p class="status" id="overStatus"></p>
   <div class="ad" id="adOver"></div>
  </div>
@@ -435,6 +438,73 @@ function startSolo(){
  $("menu").classList.add("hidden");$("over").classList.add("hidden");
  $("placeBtn").classList.add("hidden");
 }
+/* ============ desafio: a mesma mesa pra todo mundo, quem limpa em menos tacadas ============ */
+let chal=null; // {seed, by, target: a marca a bater, tries, best, pen: branca que caiu}
+const chalLeft=()=>balls.filter(b=>b.n>0&&b.active).length,chalShots=()=>shotNo+(chal?chal.pen:0),plural=n=>n+(n===1?" tacada":" tacadas");
+function chalRack(seed){ // o número do link sorteia a mesa: igual em qualquer celular
+ rack();let a=seed>>>0;
+ const rnd=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
+ const put=[cue()];
+ for(const b of balls){
+  if(b.n===0)continue;
+  b.active=[1,2,3,5,6,12].includes(b.n);if(!b.active)continue;
+  for(let k=0;k<400;k++){
+   b.x=q3(FL+45+rnd()*(FR-FL-90));b.y=q3(FT+40+rnd()*(FB-FT-80));
+   if(put.every(o=>(o.x-b.x)*(o.x-b.x)+(o.y-b.y)*(o.y-b.y)>5.5*R*5.5*R))break;
+  }
+  put.push(b);
+ }
+}
+function startChal(c){
+ if(mode!=="menu")stopNet();
+ chal={seed:c.seed>>>0,by:c.by||"",target:c.target||0,tries:c.tries||0,best:c.best||0,pen:0};
+ clearTable();mode="desafio";np=2;score=[0,0];myPlayer=null;seats=[];turn=0;groups=[null,null];winner=null;closeAsk();
+ chalRack(chal.seed);phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;
+ message="";$("toast").classList.add("hidden");
+ for(const k of["menu","over","placeBtn"])$(k).classList.add("hidden");
+ saveMatch();toast(chal.target?"derrube as 6 bolas em menos de "+plural(chal.target):"derrube as 6 bolas em poucas tacadas");
+}
+const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+function chalResolve(info){
+ countStreak(info.pocketed.length>0&&!info.scratch,info.pocketed.length);spin={x:0,y:0};
+ if(info.scratch){chal.pen++;sfx.foul();toast("branca caiu: +1 tacada");}
+ if(!chalLeft()){
+  chal.tries++;const n=chalShots();chal.last=n;chal.best=chal.best?Math.min(chal.best,n):n;
+  if(info.scratch)cueInHand();
+  phase="over";winner=0;streak=0;message="";showOver();afterResolve();return;
+ }
+ if(info.scratch){phase="ballInHand";placing=true;cueInHand();$("placeBtn").classList.remove("hidden");}
+ else phase="aim";
+ message="";afterResolve();
+}
+function chalOver(fresh){
+ const c=chal,t=c.target,by=c.by||"seu amigo",won=t&&c.best<t,tie=t&&c.best===t;
+ $("overTitle").textContent=!t?"Derrubou todas!":won?"Você ganhou de "+by+"!":tie?"Empatou com "+by:by+" ainda ganha";
+ $("overScore").textContent=t?"você "+c.best+"  ·  "+by+" "+t:plural(c.last);
+ $("overSub").textContent=t?"menos tacadas ganha"+(c.last!==c.best?" · agora você fez "+c.last:""):c.last!==c.best?"sua melhor nesta mesa: "+c.best:"agora duvida alguém fazer em menos";
+ $("shareTxt").textContent="Desafiar um amigo";$("btnRematch").textContent="Tentar de novo";
+ if(fresh&&(!t||won))celebrate();
+}
+const chalLeads=()=>!chal.target||chal.best<=chal.target; // quem aparece no link é quem está ganhando
+function chalLink(){
+ const mine=chalLeads();
+ return"https://irenopaulino.github.io/sinuca/?desafio="+chal.seed.toString(36)+"-"+(mine?chal.best:chal.target)+"&de="+encodeURIComponent(mine?myName:chal.by);
+}
+function chalText(){
+ const t=chal.target,b=chal.best,by=chal.by||"meu amigo";
+ return(!t?"Derrubei as 6 bolas em "+plural(b)+". Duvido você fazer em menos!":b<t?"Ganhei de "+by+"! Derrubei as 6 bolas em "+plural(b)+", contra "+t+". Duvido você fazer em menos!"
+  :b===t?"Empatei com "+by+" em "+plural(b)+". Duvido você fazer em menos!":by+" derrubou as 6 bolas em "+plural(t)+". Quero ver você ganhar!")+"\n"+chalLink();
+}
+async function sendChal(){ // só texto: assim o link nunca se perde no caminho
+ const text=chalText();
+ try{if(navigator.share){await navigator.share({text});return;}}catch(e){if(e&&e.name==="AbortError")return;}
+ const url="https://wa.me/?text="+encodeURIComponent(text);if(!window.open(url,"_blank"))location.href=url;
+}
+function readChal(q){ // link de outra pessoa: só aceita o que faz sentido
+ const m=/^([0-9a-z]{1,7})-([0-9]{1,3})$/.exec(q.get("desafio")||"");if(!m)return null;
+ const seed=parseInt(m[1],36),target=+m[2];
+ return seed<4294967296&&target>0?{seed,target,by:cleanName(q.get("de"))}:null;
+}
 function freeSpot(b,home){ // ponto livre mais perto de onde a bola mora
  for(let ring=0;ring<40;ring++)for(let a=0;a<(ring?12:1);a++){
   const x=home.x+Math.cos(a/12*6.283)*ring*16,y=home.y+Math.sin(a/12*6.283)*ring*16;
@@ -462,7 +532,8 @@ function soloBallsBack(){
  message="Treino livre · encaçapadas: "+soloCount;
 }
 function soloAction(id){
- if(id==="restart"){startSolo();toast("mesa remontada — bom treino!");}
+ if(id==="restart"&&mode==="desafio"){if(phase!=="over")startChal(chal);}
+ else if(id==="restart"){startSolo();toast("mesa remontada — bom treino!");}
  else if(id==="back")soloBallsBack();
  else if(id==="menu"){
   askLeave();return;
@@ -881,7 +952,7 @@ function nextTurn(from){ // no de 3, quem ficou sem bolas é pulado
  for(let k=1;k<=np;k++){const p=(from+k)%np;if(np!==3||remaining(p).length)return p;}
  return from;
 }
-function myTurn(){return mode==="local"||mode==="solo"||myPlayer===turn;}
+function myTurn(){return mode==="local"||mode==="solo"||mode==="desafio"||myPlayer===turn;}
 function countStreak(ok,n){
  streak=ok?streak+1:0;
  if(streak>1&&n<2)popText("Sequência x"+streak);
@@ -889,6 +960,7 @@ function countStreak(ok,n){
 function resolveShot(){
  if(!shotInfo){phase="aim";return;}
  const info=shotInfo;shotInfo=null;
+ if(mode==="desafio"){chalResolve(info);return;}
  if(mode==="solo"){ // treino livre: sem vez, sem falta, sem perder
   soloCount=downCount();
   countStreak(info.pocketed.length>0&&!info.scratch,info.pocketed.length);
@@ -967,6 +1039,10 @@ function validCuePos(x,y){
 function showOver(){
  const fresh=$("over").classList.contains("hidden"),mine=myPlayer!==null&&teamOf(myPlayer)===winner,alone=mode==="local";
  $("toast").classList.add("hidden");closeAsk();
+ for(const k of["btnChalImg","btnChalNew"])$(k).classList.toggle("hidden",mode!=="desafio");
+ $("overStatus").textContent="";$("over").classList.remove("hidden");
+ if(mode==="desafio"){$("btnShare").classList.remove("hidden");chalOver(fresh);return;}
+ $("shareTxt").textContent="Zoar com o resultado";$("btnRematch").textContent="Revanche";
  $("overTitle").textContent=named(teamRaw(winner))+(np===4?" venceram!":" venceu!");
  $("overScore").textContent=np===3?[0,1,2].map(p=>label(p)+" "+score[p]).join("  ·  ")
   :named(teamRaw(0))+"  "+score[0]+" × "+score[1]+"  "+named(teamRaw(1));
@@ -978,7 +1054,14 @@ function showOver(){
 }
 /* ============ resultado em imagem: pra status e conversa ============ */
 const eList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" e "+a[a.length-1];
+function chalInfo(){
+ const b=chal.best,t=chal.target,me=myName||"Eu",by=chal.by||"um amigo",balls=[1,2,3,5,6,12];
+ if(!t)return{win:me,verb:"derrubou as 6 bolas e",lose:"desafia você",big:plural(b),tease:"duvido fazer em menos",balls,text:chalText()};
+ const up=b<=t;
+ return{win:up?me:by,verb:b===t?"empatou com":up?"ganhou de":"ainda ganha de",lose:up?by:me,rows:up?[[me,b],[by,t]]:[[by,t],[me,b]],tease:"tacadas pra derrubar as 6 bolas",balls,text:chalText()};
+}
 function resultInfo(){ // tudo que a imagem diz, já com os nomes
+ if(mode==="desafio")return chalInfo();
  const w=winner,team=t=>eList(np===4?[label(t),label(t+2)]:[label(t)]),many=np===4;
  if(np===3){
   const lose=[0,1,2].filter(p=>p!==w),left=remaining(w).length;
@@ -1009,8 +1092,9 @@ function resultImage(d){ // 1080×1920 (status); o que importa fica no miolo, qu
  text(d.verb,690,58,"Texto","rgba(242,234,219,.8)");
  text(d.lose,820,110,"Placa",papel);
  g.fillStyle=papel;g.beginPath();g.roundRect(110,890,860,350,20);g.fill();
- if(d.rows)d.rows.forEach((r,i)=>{const y=985+i*98;
+ if(d.rows)d.rows.forEach((r,i)=>{const y=(d.rows.length<3?1030:985)+i*(d.rows.length<3?118:98);
   g.fillStyle=i?"#16241D":verm;g.font="400 58px Placa,sans-serif";g.textAlign="left";g.fillText(r[0],170,y,600);g.textAlign="right";g.fillText(r[1],910,y);g.textAlign="center";});
+ else if(d.big)text(d.big,1105,130,"Placa","#16241D",780);
  else text(d.pts[0]+" × "+d.pts[1],1150,250,"Placa","#16241D",780);
  if(d.tease)text(d.tease,1345,54,"Texto",papel);
  const n=d.balls.length,r=50,st=Math.min(122,900/Math.max(1,n));
@@ -1026,20 +1110,21 @@ function resultImage(d){ // 1080×1920 (status); o que importa fica no miolo, qu
 }
 async function shareResult(){
  const d=resultInfo(),c=resultImage(d);
- const say=d.rows?d.win+" "+d.verb+" "+d.lose+"!":d.win+" "+d.verb+" "+d.lose+": "+d.pts[0]+" a "+d.pts[1]+"!";
+ const say=d.text?"":d.rows?d.win+" "+d.verb+" "+d.lose+"!":d.win+" "+d.verb+" "+d.lose+": "+d.pts[0]+" a "+d.pts[1]+"!";
  const data=c.toDataURL("image/jpeg",.92); // na hora: o celular só deixa compartilhar logo depois do toque
  const bin=atob(data.split(",")[1]),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
- const file=new File([u],"cacapa-resultado.jpg",{type:"image/jpeg"}),pack={files:[file],text:say+" Joga também: https://irenopaulino.github.io/sinuca/"};
+ const file=new File([u],"cacapa-resultado.jpg",{type:"image/jpeg"}),pack={files:[file],text:d.text||say+" Joga também: https://irenopaulino.github.io/sinuca/"};
  try{if(navigator.canShare&&navigator.canShare(pack)){await navigator.share(pack);return;}}
  catch(e){if(e&&e.name==="AbortError")return;}
  $("shareImg").src=data;$("shareView").classList.remove("hidden"); // sem menu de compartilhar: mostra a imagem
 }
-function askShare(){ // sem nome não tem graça: pergunta só os que faltam
+function askShare(e,then){
+ then=then||shareResult; // sem nome não tem graça: pergunta só os que faltam
  const need=mode==="local"?[...Array(np).keys()].filter(p=>!localNames[p]):myName?[]:[myPlayer||0];
- if(!need.length){shareResult();return;}
- ask(mode==="local"?"Quem jogou?":"Qual o seu nome?","aparece na imagem",[{t:"Criar imagem",c:"create",f:()=>{
+ if(!need.length){then();return;}
+ ask(mode==="local"?"Quem jogou?":"Qual o seu nome?",mode==="desafio"?"pra seu amigo saber quem desafiou":"aparece na imagem",[{t:mode==="desafio"?"Mandar":"Criar imagem",c:"create",f:()=>{
   need.forEach((p,i)=>{if(mode==="local")localNames[p]=cleanName(inp[i].value);else setMyName(inp[i].value);});
-  if(phase==="over"){showOver();shareResult();}
+  if(phase==="over"){showOver();then();}
  }}]);
  const inp=need.map(p=>{const e=document.createElement("input");e.className="name";e.maxLength=12;e.placeholder=mode==="local"?"Jogador "+(p+1):"seu nome";e.autocomplete="off";return e;});
  $("askBtns").prepend(...inp);
@@ -1575,6 +1660,7 @@ function fillWho(){ // quem joga, com o da vez aceso
  const add=(t,c)=>{const e=document.createElement("span");e.textContent=t;if(c)e.className=c;el.append(e);};
  const one=p=>add((np>2&&!nameOf(p)?"J"+(p+1):label(p))+(np===3?" · "+remaining(p).length:""),"p"+(p===turn&&phase!=="over"?" on":"")+(seatOut(p)?" out":""));
  if(mode==="solo"){add("Treino");return;}
+ if(mode==="desafio"){add(chal.target?"Vencer "+(chal.by||"o amigo")+": menos de "+plural(chal.target):"Desafio");return;}
  if(np===4){one(0);add("+");one(2);add(" "+score[0]+" × "+score[1]+" ","pts");one(1);add("+");one(3);}
  else if(np===3)[0,1,2].forEach(one);
  else{const a=myPlayer||0;one(a);add(" "+score[a]+" × "+score[1-a]+" ","pts");one(1-a);}
@@ -1596,7 +1682,7 @@ function syncDOM(){
  $("powerWrap").classList.toggle("hidden",!inGame);
  $("ctrls").classList.toggle("hidden",!inGame);
  $("soloCtrls").classList.toggle("hidden",!inGame);
- for(const id of["restart","back"])soloBtns[id].classList.toggle("hidden",mode!=="solo");
+ soloBtns.restart.classList.toggle("hidden",mode!=="solo"&&mode!=="desafio");soloBtns.back.classList.toggle("hidden",mode!=="solo");
  $("btnFs").classList.toggle("hidden",!inGame||!fsSupported());
  $("hint").classList.toggle("hidden",!(inGame&&shotsTaken<3&&phase==="aim"&&myTurn()));
  $("hint").style.bottom=view.portrait?"96px":"6px";
@@ -1617,9 +1703,11 @@ function syncDOM(){
  dot.style.left=(50+spin.x*36)+"%";dot.style.top=(50-spin.y*36)+"%";
  const mini=$("spinMini");mini.style.left=(50+spin.x*32)+"%";mini.style.top=(50-spin.y*32)+"%";
  let turnTxt,grp,mine=false;
- const color=PLAYER_COLORS[mode==="solo"?2:turn];
+ const color=PLAYER_COLORS[mode==="solo"||mode==="desafio"?2:turn];
  if(mode==="solo"){
   turnTxt="atire à vontade";grp="encaçapadas: "+soloCount+" de 15";
+ }else if(mode==="desafio"){
+  const n=chalLeft();turnTxt=plural(chalShots());grp=n===1?"falta 1 bola":"faltam "+n+" bolas";
  }else{
   mine=phase!=="over"&&myTurn();
   turnTxt=phase==="over"?"fim de jogo":mode==="local"?vezDe(turn)
@@ -1639,7 +1727,7 @@ function syncDOM(){
  // toast curto quando a vez troca
  const owner=mode+turn+connected+(phase==="over");
  if(owner!==lastOwner&&(phase==="aim"||phase==="ballInHand")){
-  if(lastOwner&&mode!=="solo"){
+  if(lastOwner&&mode!=="solo"&&mode!=="desafio"){
    $("banner").classList.remove("bump");void $("banner").offsetWidth;$("banner").classList.add("bump");
    if(mode==="online"&&connected&&myTurn())buzz([90,60,90]); // vibra na sua vez
   }
@@ -1974,7 +2062,7 @@ $("placeBtn").addEventListener("click",()=>{
  const c=cue();
  if(!validCuePos(c.x,c.y)){toast("a branca tá encostando em outra bola");return;}
  placing=false;phase="aim";$("placeBtn").classList.add("hidden");
- message=mode==="solo"?"Treino livre · encaçapadas: "+soloCount
+ message=mode==="desafio"?"":mode==="solo"?"Treino livre · encaçapadas: "+soloCount
         :"Vez do Jogador "+(turn+1)+" — bola na mão";
  sendAimThrottled(true);
 });
@@ -2003,7 +2091,7 @@ function finishStrike(){
 }
 addEventListener("keydown",e=>{
  if(e.target&&e.target.tagName==="INPUT")return;
- if(e.key==="r"||e.key==="R"){if(mode==="local"&&phase==="over")newGame((breaker+1)%np);else if(mode==="solo")startSolo();}
+ if(e.key==="r"||e.key==="R"){if(mode==="local"&&phase==="over")newGame((breaker+1)%np);else if(mode==="solo")startSolo();else if(mode==="desafio")startChal(chal);}
  if(e.key==="m"||e.key==="M")muted=!muted;
  if(!canPlay()||phase!=="aim")return;
  if(e.key==="ArrowLeft")aimAngle-=0.004;
@@ -2125,7 +2213,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=18&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=19&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -2611,8 +2699,8 @@ function checkSync(m,who){
 const REC="cacapa_partida",REC_AGE=10800000;
 function saveMatch(){
  if(mode==="menu"||phase==="rolling")return;
- if(mode!=="online"&&phase==="over"){forgetMatch();return;}
- const r={kind:mode,at:Date.now(),np,snap:mode==="online"&&!isHost?null:snapshot(),level:cpuLevel};
+ if(mode!=="online"&&mode!=="desafio"&&phase==="over"){forgetMatch();return;}
+ const r={kind:mode,at:Date.now(),np,snap:mode==="online"&&!isHost?null:snapshot(),level:cpuLevel,chal:mode==="desafio"?chal:undefined};
  if(mode==="online"){if(!roomCode||!isHost&&!hostId)return;
   Object.assign(r,{code:roomCode,isHost,id:myId,started,want,seats:seats.map(q=>({id:q.id,name:q.name}))});}
  try{localStorage.setItem(REC,JSON.stringify(r));sessionStorage.setItem("cacapa_aberta","1");}catch(e){}
@@ -2620,20 +2708,22 @@ function saveMatch(){
 function forgetMatch(){try{localStorage.removeItem(REC);sessionStorage.removeItem("cacapa_aberta");}catch(e){}}
 function savedMatch(){
  let r=null;try{r=JSON.parse(localStorage.getItem(REC));}catch(e){}
- if(!r||!(Date.now()-r.at<REC_AGE)||!["solo","cpu","local","online"].includes(r.kind))return null;
+ if(!r||!(Date.now()-r.at<REC_AGE)||!["solo","cpu","local","online","desafio"].includes(r.kind))return null;
+ if(r.kind==="desafio"&&!(r.chal&&Number.isInteger(r.chal.seed)&&Number.isInteger(r.chal.pen)))return null;
  if(r.kind==="online"?!/^[A-Z2-9]{6}$/.test(r.code)||!okId(r.id):!r.snap)return null;
  return r;
 }
 function drawResume(){
  const r=savedMatch(),b=$("btnResume");b.classList.toggle("hidden",!r);if(!r)return;
  const who=(r.seats||[]).filter(q=>q.id!==r.id).map(q=>q.name).filter(Boolean).join(", ");
- $("resumeTxt").textContent=r.kind==="online"?"Voltar pra sala"+(who?" com "+who:" "+r.code):r.kind==="cpu"?"Continuar contra o computador":r.kind==="solo"?"Continuar o treino":"Continuar a partida";
+ $("resumeTxt").textContent=r.kind==="online"?"Voltar pra sala"+(who?" com "+who:" "+r.code):r.kind==="cpu"?"Continuar contra o computador":r.kind==="solo"?"Continuar o treino":r.kind==="desafio"?"Continuar o desafio":"Continuar a partida";
 }
 async function resumeMatch(){
  const r=savedMatch();if(!r)return false;
  $("menu").classList.add("hidden");
  if(r.kind!=="online"){
   stopNet();mode=r.kind;np=r.np;cpuLevel=[0,1,2].includes(r.level)?r.level:1;seats=[];myPlayer=mode==="cpu"?0:null;
+  if(mode==="desafio")chal={...r.chal,by:cleanName(r.chal.by)};
   clearTable();rack();applySnapshot(r.snap);soloCount=downCount();message=message||"";return true;
  }
  if(!r.isHost)return joinRoom(r.code);
@@ -2649,7 +2739,7 @@ function goHome(){mode="menu";try{sessionStorage.removeItem("cacapa_aberta");}ca
 function leaveMatch(){ // sai, avisa e deixa a volta pronta na tela inicial
  closeAsk();
  if(mode==="online"){saveMatch();sendMsg({t:"bye"});setTimeout(goHome,250);return;}
- if(phase!=="rolling")saveMatch();
+ if(mode==="desafio"&&phase==="over")forgetMatch();else if(phase!=="rolling")saveMatch();
  clearTable();mode="menu";phase="menu";power=0;$("toast").classList.add("hidden");try{sessionStorage.removeItem("cacapa_aberta");}catch(e){}
  $("over").classList.add("hidden");$("placeBtn").classList.add("hidden");$("menu").classList.remove("hidden");drawResume();
 }
@@ -2923,10 +3013,14 @@ $("btnRematch").addEventListener("click",()=>{
  if(mode==="online"){
   if(isHost){if(phase==="over")rematch();}
   else{$("overStatus").textContent="pedindo revanche…";sendMsg({t:"rematch"});}
- }else{newGame((breaker+1)%np);saveMatch();}
+ }else if(mode==="desafio")startChal(chal);
+ else{newGame((breaker+1)%np);saveMatch();}
 });
 $("btnMenu2").addEventListener("click",()=>{leaveMatch();});
-$("btnShare").addEventListener("click",askShare);
+$("btnShare").addEventListener("click",e=>askShare(e,mode==="desafio"?sendChal:shareResult));
+$("btnChalImg").addEventListener("click",askShare);
+$("btnChalNew").addEventListener("click",()=>startChal({seed:newSeed()}));
+$("btnChal").addEventListener("click",()=>{audio();ask("Desafio","Derrube as 6 bolas em poucas tacadas. Depois mande pro seu amigo tentar na mesma mesa.",[{t:"Jogar",c:"create",f:()=>startChal({seed:newSeed()})}]);});
 $("shareBack").addEventListener("click",()=>$("shareView").classList.add("hidden"));
 $("shareSave").addEventListener("click",()=>{const a=document.createElement("a");a.href=$("shareImg").src;a.download="cacapa-resultado.jpg";a.click();});
 
@@ -3064,6 +3158,11 @@ const params=new URLSearchParams(location.search);
 if(params.get("sala")){
  $("codeInput").value=params.get("sala").toUpperCase();
  joinRoom(params.get("sala"));
+}else if(readChal(params)){
+ const c=readChal(params),r=savedMatch(),clean=()=>{try{history.replaceState(null,"",location.pathname);}catch(e){}};
+ let open=false;try{open=sessionStorage.getItem("cacapa_aberta")==="1";}catch(e){}
+ if(open&&r){clean();resumeMatch();}
+ else{drawResume();ask((c.by||"Um amigo")+" te desafiou!","Derrubou as 6 bolas em "+plural(c.target)+". Duvida você fazer em menos.",[{t:"Aceitar",c:"create",f:()=>{audio();clean();startChal(c);}}]);}
 }else if(!params.get("solo")&&!params.get("teste")){
  let open=false;try{open=sessionStorage.getItem("cacapa_aberta")==="1";}catch(e){}
  if(open&&savedMatch())resumeMatch();else drawResume(); // recarregou no meio: volta direto
@@ -3071,7 +3170,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:18,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:19,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
