@@ -197,6 +197,10 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
 #btnClip{position:fixed;right:4px;bottom:49px;z-index:8;height:40px;padding:0 14px;border:0;border-radius:20px;display:flex;align-items:center;gap:7px;background:var(--papel);color:var(--tinta);font:800 14px var(--font);cursor:pointer}#btnClip.hidden{display:none}
 @media (orientation:landscape){#btnClip{right:8px;bottom:8px;width:40px;padding:0;justify-content:center}#btnClip span{display:none}}
 @media (max-height:480px) and (min-width:640px){#clipView .panel{max-width:520px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}#clipCanvas,#clipVideo{height:80vh;grid-row:1/6}#clipView .panel>:not(canvas):not(video){grid-column:2}}
+#chalMenu .panel{padding:16px 14px 8px}#chalMenu h1{margin:0}#chalMenu .sub{margin:2px 0 10px}#chalGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(241,234,219,.06);color:var(--papel);font:600 13px/1.25 var(--font);cursor:pointer;min-width:0}
+.card:active{background:rgba(241,234,219,.16)}.card svg{height:24px;width:72px;margin-bottom:2px}.card b{font:400 15px/1.15 var(--placa)}.card span{color:#c9ccbd}.card i{font-style:normal;color:#FFD666;margin-top:auto}.card i:empty{display:none}
+@media (max-height:480px) and (min-width:640px){#chalMenu .panel{max-width:820px;padding:8px 14px 2px}#chalMenu .sub{display:none}#chalMenu h1{font-size:20px;margin-bottom:6px}#chalGrid{grid-template-columns:repeat(4,1fr)}.card{padding:8px 9px;font-size:12px}#chalBack{margin:0;padding:6px}}
 #shareView{z-index:16}#shareImg{display:block;margin:0 auto;max-width:100%;max-height:56vh;border-radius:6px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 #askBtns .name{margin:0 0 8px}
 @media (max-height:480px) and (min-width:640px){#over .panel{max-width:640px;display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}#over h1,#over .sub,#overScore,#over .links,#over .status,#over .ad{grid-column:1/-1}#over .btn{margin:3px 0}}
@@ -212,7 +216,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
   <input class="name" id="nameMenu" maxlength="12" placeholder="seu nome" autocomplete="off" aria-label="Seu nome">
   <button class="btn hidden" id="btnResume"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg><span id="resumeTxt"></span></button>
   <button class="btn create" id="btnCreate"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Chamar amigos</button>
-  <button class="btn" id="btnChal">Desafio</button>
+  <button class="btn" id="btnChal">Desafios</button>
   <button class="btn" id="btnCpu">Contra o computador</button>
   <button class="btn alt" id="btnLocal">No mesmo celular</button>
   <div class="row">
@@ -228,6 +232,8 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
   <button class="btn alt hidden" id="btnRetryJoin">Tentar de novo</button>
  </div>
 </div>
+
+<div id="chalMenu" class="overlay hidden"><div class="panel"><h1>Desafios</h1><p class="sub">jogue e mande a mesma mesa pro amigo</p><div id="chalGrid"></div><button class="btn ghost" id="chalBack">voltar</button></div></div>
 
 <div id="wait" class="overlay hidden">
  <div class="panel">
@@ -269,6 +275,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
   <div class="links"><button class="btn ghost hidden" id="btnOverClip">vídeo da jogada</button>
   <button class="btn ghost hidden" id="btnChalImg">mandar imagem</button>
   <button class="btn ghost hidden" id="btnChalNew">outra mesa</button>
+  <button class="btn ghost hidden" id="btnChalMenu">outros desafios</button>
   <button class="btn ghost" id="btnMenu2">voltar ao menu</button></div>
   <p class="status" id="overStatus"></p>
   <div class="ad" id="adOver"></div>
@@ -445,62 +452,148 @@ function startSolo(){
  $("menu").classList.add("hidden");$("over").classList.add("hidden");
  $("placeBtn").classList.add("hidden");
 }
-/* ============ desafio: a mesma mesa pra todo mundo, quem limpa em menos tacadas ============ */
-let chal=null; // {seed, by, target: a marca a bater, tries, best, pen: branca que caiu}
-const chalLeft=()=>balls.filter(b=>b.n>0&&b.active).length,chalShots=()=>shotNo+(chal?chal.pen:0),plural=n=>n+(n===1?" tacada":" tacadas");
-function chalRack(seed){ // o número do link sorteia a mesa: igual em qualquer celular
- rack();let a=seed>>>0;
+/* ============ desafios: a mesma mesa pra todo mundo, um número pra comparar ============ */
+const uni=(a,b)=>n=>n+" "+(n===1?a:b),plural=uni("tacada","tacadas"),bolas=uni("bola","bolas"),pontos=uni("ponto","pontos"),segs=uni("segundo","segundos");
+/* low = ganha quem faz menos; fmt = o número por extenso; fez = a frase do resultado */
+const CH=[
+ {nome:"Limpa a mesa",regra:"Derrube as 6 bolas em poucas tacadas",low:1,fmt:plural,fez:n=>"derrubou as 6 bolas em "+plural(n),show:[1,2,3,5,6,12]},
+ {nome:"Três tacadas",regra:"Você só tem 3. Derrube o máximo de bolas",max:10,fmt:bolas,fez:n=>"derrubou "+bolas(n)+" em 3 tacadas",show:[1,2,3]},
+ {nome:"Na ordem",regra:"Da bola 1 até a 5. Fora de ordem, ela volta",low:1,fmt:plural,fez:n=>"derrubou as 5 bolas na ordem em "+plural(n),show:[1,2,3,4,5]},
+ {nome:"Caçapa acesa",regra:"Só vale na caçapa acesa, e ela muda",low:1,fmt:plural,fez:n=>"acertou 4 caçapas acesas em "+plural(n),show:[1,2,3,5]},
+ {nome:"Campo minado",regra:"A branca encostou na preta: +1 tacada",low:1,fmt:plural,fez:n=>"passou pelo campo minado em "+plural(n),show:[1,8,2,8,3]},
+ {nome:"Sem errar",regra:"Derrube uma atrás da outra. Errou, acabou",max:10,fmt:bolas,fez:n=>"derrubou "+bolas(n)+" sem errar",show:[1,9,2,10]},
+ {nome:"No alvo",regra:"Bata na tabela e pare a branca no alvo",max:15,fmt:pontos,fez:n=>"fez "+pontos(n)+" no alvo",show:[]},
+ {nome:"Correria",regra:"Derrube as 5 bolas no menor tempo",low:1,fmt:segs,fez:n=>"derrubou as 5 bolas em "+segs(n),show:[1,2,3,5,6]}];
+let chal=null,chalPlan={}; // chal {type, seed, by, target: a marca a bater, tries, best, pen: punições, pts, t: segundos}
+for(const q of CH)q.oque=q.fmt===segs?"tempo":q.fmt(2).slice(2);
+const T=()=>CH[chal.type],melhor=(a,b)=>T().low?a<b:a>b;
+const marca=(v,low)=>Number.isInteger(v)&&(v>0||!low)?v:null;
+const primeira=t=>t.replace("derrubou","derrubei").replace("acertou","acertei").replace("passou","passei").replace("fez","fiz"),Maius=t=>t[0].toUpperCase()+t.slice(1);
+const face=b=>b.skin||b.n; // as minas são pretas, seja qual for o número
+const chalLeft=()=>balls.filter(b=>b.n>0&&b.active&&!b.skin).length;
+function chalScore(){
+ const c=chal;
+ return[1,5].includes(c.type)?Math.max(0,10-chalLeft()-c.pen):c.type===6?c.pts:c.type===7?Math.max(1,Math.ceil(c.t))+5*c.pen:shotNo+c.pen;
+}
+function chalRack(seed,type=0){ // o número do link sorteia a mesa: igual em qualquer celular
+ rack();chalPlan={};let a=(seed^Math.imul(type,0x9E3779B1))>>>0;
  const rnd=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
- const put=[cue()];
- for(const b of balls){
-  if(b.n===0)continue;
-  b.active=[1,2,3,5,6,12].includes(b.n);if(!b.active)continue;
-  for(let k=0;k<400;k++){
-   b.x=q3(FL+45+rnd()*(FR-FL-90));b.y=q3(FT+40+rnd()*(FB-FT-80));
-   if(put.every(o=>(o.x-b.x)*(o.x-b.x)+(o.y-b.y)*(o.y-b.y)>5.5*R*5.5*R))break;
-  }
-  put.push(b);
- }
+ const put=[cue()],free=b=>{b.x=q3(FL+45+rnd()*(FR-FL-90));b.y=q3(FT+40+rnd()*(FB-FT-80));};
+ const boca=(b,k=Math.floor(rnd()*6),de=42,ate=36)=>{ // pertinho de uma caçapa: a isca
+  const q=POCKETS[k],g=Math.atan2((FT+FB)/2-q.y,Math.max(FL+190,Math.min(FR-190,q.x))-q.x)+(rnd()-.5)*.9,d=de+rnd()*ate;
+  b.x=q3(Math.max(FL+R+2,Math.min(FR-R-2,q.x+Math.cos(g)*d)));b.y=q3(Math.max(FT+R+2,Math.min(FB-R-2,q.y+Math.sin(g)*d)));};
+ const lay=(ids,how,gap)=>{for(const n of ids){const b=balls.find(o=>o.n===n);b.active=true;
+  for(let k=0;k<400;k++){how(b);if(put.every(o=>(o.x-b.x)*(o.x-b.x)+(o.y-b.y)*(o.y-b.y)>gap*R*gap*R))break;}
+  put.push(b);}};
+ for(const b of balls)if(b.n)b.active=false;
+ if(type===0)lay([1,2,3,5,12,6],free,5.5); // nesta ordem: links antigos dão a mesma mesa
+
+ else if(type===1){lay([1,2,3,5,9,10],boca,2.3);lay([11,13,6,12],free,3);}
+ else if(type===2)lay([1,2,3,4,5],free,5.5);
+ else if(type===3){ // quatro caçapas diferentes, cada uma com uma bola mais ou menos perto
+  const p=[0,1,2,3,4,5];chalPlan.seq=[0,1,2,3].map(()=>p.splice(Math.floor(rnd()*p.length),1)[0]);
+  chalPlan.seq.forEach((q,i)=>lay([[1,2,3,5][i]],b=>boca(b,q,46,50),3.4));}
+ else if(type===4){lay([1,2,3,5],free,5.5);lay([9,10,11,12],free,4.5);for(const b of balls)if(b.n>8&&b.active)b.skin=8;}
+ else if(type===5){lay([1,2,3,5,9,10,6],b=>boca(b,undefined,36,26),2.4);lay([11,12,13],free,4);}
+ else if(type===6){lay([1,2,3],free,6);chalPlan.alvo=[0,1,2,3,4].map(()=>({x:FL+110+rnd()*(FR-FL-220),y:FT+100+rnd()*(FB-FT-200)}));}
+ else if(type===7){lay([1,2,3],boca,3);lay([5,6],free,5);}
+ for(const b of balls)if(b.active)rackPos[b.n]={x:b.x,y:b.y}; // é pra cá que a bola volta
 }
 function startChal(c){
  if(mode!=="menu")stopNet();
- chal={seed:c.seed>>>0,by:c.by||"",target:c.target||0,tries:c.tries||0,best:c.best||0,pen:0};
+ const type=CH[c.type]?c.type:0,low=CH[type].low;
+ chal={type,seed:c.seed>>>0,by:c.by||"",target:marca(c.target,low),tries:c.tries||0,best:c.tries?marca(c.best,low):null,pen:0,pts:0,t:0};
  clearTable();mode="desafio";np=2;score=[0,0];myPlayer=null;seats=[];turn=0;groups=[null,null];winner=null;closeAsk();
- chalRack(chal.seed);phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;
+ chalRack(chal.seed,type);phase="aim";aimAngle=0;spin={x:0,y:0};power=0;remoteAim=null;
  message="";$("toast").classList.add("hidden");
- for(const k of["menu","over","placeBtn"])$(k).classList.add("hidden");
- saveMatch();toast(chal.target?"derrube as 6 bolas em menos de "+plural(chal.target):"derrube as 6 bolas em poucas tacadas");
+ for(const k of["menu","chalMenu","over","placeBtn"])$(k).classList.add("hidden");
+ saveMatch();toast(chal.target===null?T().regra:"faça "+(low?"menos de ":"mais de ")+T().fmt(chal.target),4500);
 }
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const ALVO=[24,52,84]; // raio de 3, 2 e 1 ponto
+let chalAt=0;
+function chalTick(now){ // o relógio só anda com o jogo na tela, a partir da primeira tacada
+ const d=Math.min(1000,now-chalAt);chalAt=now;
+ if(mode==="desafio"&&chal.type===7&&shotNo>0&&phase!=="over")chal.t+=d/1000;
+}
 function chalResolve(info){
- countStreak(info.pocketed.length>0&&!info.scratch,info.pocketed.length);spin={x:0,y:0};
- if(info.scratch){chal.pen++;sfx.foul();toast("branca caiu: +1 tacada");}
- if(!chalLeft()){
-  chal.tries++;const n=chalShots();chal.last=n;chal.best=chal.best?Math.min(chal.best,n):n;
-  if(info.scratch)cueInHand();
+ const c=chal,got=info.pocketed,sc=info.scratch,back=[];let end=false,say="";
+ countStreak(got.length>0&&!sc,got.length);spin={x:0,y:0};
+ if(c.type===2){ // vale a de menor número que ainda estava na mesa
+  const left=balls.filter(b=>b.n&&(b.active||got.includes(b.n))).map(b=>b.n).sort((x,y)=>x-y);
+  for(const n of got)if(n===left[0])left.shift();else back.push(n);
+  if(back.length)say="fora de ordem: ela volta";
+ }else if(c.type===3){
+  let k=4-chalLeft()-got.length;for(const n of got)if(info.at[n]===chalPlan.seq[k])k++;else back.push(n);
+  if(back.length)say="caçapa apagada: ela volta";
+ }else if(c.type===4){
+  for(const n of got)if(balls.find(b=>b.n===n).skin)back.push(n);
+  if(info.mine){c.pen++;say="encostou na preta: +1 tacada";}
+ }else if(c.type===5){end=sc||!got.length;if(sc)back.push(...got);}
+ else if(c.type===6){
+  const q=chalPlan.alvo[shotNo-1],w=cue(),d=q?Math.hypot(w.x-q.x,w.y-q.y):999,p=sc||!info.rail?0:3-ALVO.filter(r=>d>r).length;
+  c.pts+=p;end=shotNo>=5;say=p===3?"na mosca! +3":p?"+"+p:sc?"":!info.rail&&d<ALVO[2]?"faltou bater na tabela":"fora do alvo";
+ }
+ if(sc){
+  if(c.type!==6&&c.type!==5)c.pen++;
+  say="branca caiu"+(c.type===1?": −1 bola":c.type===7?": +5 segundos":c.type<5?": +1 tacada":"");
+ }
+ for(const n of back)putBack(balls.find(b=>b.n===n),rackPos[n]);
+ if(sc||say.includes("volta")||say.includes("preta"))sfx.foul();
+ if(c.type===1&&shotNo>=3||c.type!==6&&!chalLeft())end=true;
+ if(end){
+  const n=c.last=chalScore();c.best=c.tries&&c.best!==null&&!melhor(n,c.best)?c.best:n;c.tries++;
+  const rec=chalRecs(),old=rec[c.type];c.rec=0;
+  if(old===undefined||melhor(n,old)){c.rec=old===undefined?0:1;rec[c.type]=n;try{localStorage.setItem("cacapa_recordes",JSON.stringify(rec));}catch(e){}}
+  if(sc)cueInHand();
   phase="over";winner=0;streak=0;message="";showOver();afterResolve();return;
  }
- if(info.scratch){phase="ballInHand";placing=true;cueInHand();$("placeBtn").classList.remove("hidden");}
+ if(say)toast(say);
+ if(sc){phase="ballInHand";placing=true;cueInHand();$("placeBtn").classList.remove("hidden");}
  else phase="aim";
  message="";afterResolve();
 }
-function chalOver(fresh){
- const c=chal,t=c.target,by=c.by||"seu amigo",won=t&&c.best<t,tie=t&&c.best===t;
- $("overTitle").textContent=!t?"Derrubou todas!":won?"Você ganhou de "+by+"!":tie?"Empatou com "+by:by+" ainda ganha";
- $("overScore").textContent=t?"você "+c.best+"  ·  "+by+" "+t:plural(c.last);
- $("overSub").textContent=t?"menos tacadas ganha"+(c.last!==c.best?" · agora você fez "+c.last:""):c.last!==c.best?"sua melhor nesta mesa: "+c.best:"agora duvida alguém fazer em menos";
- $("shareTxt").textContent="Desafiar um amigo";$("btnRematch").textContent="Tentar de novo";
- if(fresh&&(!t||won))celebrate();
+function chalRecs(){let r=null;try{r=JSON.parse(localStorage.getItem("cacapa_recordes"));}catch(e){}return r&&typeof r==="object"?r:{};}
+function chalHud(){
+ const c=chal,n=chalLeft(),falta=n===1?"falta 1 bola":"faltam "+n+" bolas",fim=phase==="over",vez=k=>"tacada "+Math.min(k,shotNo+(phase==="rolling"||fim?0:1))+" de "+k;
+ return c.type===1?[vez(3),bolas(chalScore())]:c.type===2?[plural(chalScore()),fim||!n?"":"agora é a bola "+Math.min(...balls.filter(b=>b.n&&b.active).map(b=>b.n))]
+  :c.type===5?[bolas(chalScore()),"errou, acabou"]:c.type===6?[vez(5),pontos(c.pts)]:c.type===7?[shotNo?chalScore()+" s":"o tempo começa na tacada",falta]:[plural(chalScore()),falta];
 }
-const chalLeads=()=>!chal.target||chal.best<=chal.target; // quem aparece no link é quem está ganhando
+function drawChal(){ // marcas do desafio no pano, embaixo das bolas
+ if(mode!=="desafio"||phase==="over")return;
+ const c=chal,pul=.5+.5*Math.sin(performance.now()/260);ctx.save();
+ const anel=(x,y,r,w,cor)=>{ctx.strokeStyle=cor;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();};
+ if(c.type===3){
+  const q=POCKETS[chalPlan.seq[Math.min(3,4-chalLeft())]],g=ctx.createRadialGradient(q.x,q.y,q.r,q.x,q.y,q.r+44);
+  g.addColorStop(0,"rgba(255,214,102,"+(.55+.25*pul)+")");g.addColorStop(1,"rgba(255,214,102,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(q.x,q.y,q.r+44,0,7);ctx.arc(q.x,q.y,q.r,0,7,true);ctx.fill();anel(q.x,q.y,q.r+4,4,"#FFD666");
+ }else if(c.type===2&&phase!=="rolling"){
+  const b=balls.filter(b=>b.n&&b.active).sort((x,y)=>x.n-y.n)[0];if(b)anel(b.x,b.y,R+5+2*pul,2.4,"rgba(255,214,102,.9)");
+ }else if(c.type===4){for(const b of balls)if(b.skin&&b.active)anel(b.x,b.y,R+4,2,"rgba(226,69,47,"+(.55+.35*pul)+")");}
+ else if(c.type===6){
+  const q=chalPlan.alvo[Math.min(4,phase==="rolling"?shotNo-1:shotNo)],cor=["rgba(226,69,47,.62)","rgba(242,234,219,.30)","rgba(242,234,219,.15)"];
+  for(let i=2;i>=0;i--){ctx.fillStyle=cor[i];ctx.beginPath();ctx.arc(q.x,q.y,ALVO[i],0,7);ctx.fill();anel(q.x,q.y,ALVO[i],1.6,"rgba(242,234,219,.65)");}
+ }
+ ctx.restore();
+}
+function chalOver(fresh){
+ const c=chal,t=c.target,by=c.by||"seu amigo",f=T().fmt,mais=T().low?"menos":"mais",has=t!==null,won=has&&melhor(c.best,t),tie=has&&c.best===t;
+ $("overTitle").textContent=!has?(T().low?(c.type===4?"Passou!":c.type===3?"Acertou todas!":"Derrubou todas!"):c.last===T().max?"Perfeito!":T().nome):won?"Você ganhou de "+by+"!":tie?"Empatou com "+by:by+" ainda ganha";
+ $("overScore").textContent=has?"você "+c.best+"  ·  "+by+" "+t:f(c.last);
+ $("overSub").textContent=has?mais+" "+T().oque+" ganha"+(c.last!==c.best?" · agora você fez "+c.last:""):c.last!==c.best?"sua melhor nesta mesa: "+c.best:c.rec?"seu novo recorde!":T().low?"agora duvida alguém fazer em menos":"agora duvida alguém fazer mais";
+ $("shareTxt").textContent="Desafiar um amigo";$("btnRematch").textContent="Tentar de novo";
+ if(fresh&&(won||!has&&c.last===c.best&&(T().low||c.last>=T().max*.4)))celebrate();
+}
+const chalLeads=()=>chal.target===null||!melhor(chal.target,chal.best); // quem aparece no link é quem está ganhando
 function chalLink(){
  const mine=chalLeads();
- return"https://irenopaulino.github.io/sinuca/?desafio="+chal.seed.toString(36)+"-"+(mine?chal.best:chal.target)+"&de="+encodeURIComponent(mine?myName:chal.by);
+ return"https://irenopaulino.github.io/sinuca/?desafio="+chal.seed.toString(36)+"-"+(mine?chal.best:chal.target)+(chal.type?"-"+chal.type:"")+"&de="+encodeURIComponent(mine?myName:chal.by);
 }
+const duvido=()=>"Duvido você fazer "+(T().low?"em menos!":"mais!");
 function chalText(){
- const t=chal.target,b=chal.best,by=chal.by||"meu amigo";
- return(!t?"Derrubei as 6 bolas em "+plural(b)+". Duvido você fazer em menos!":b<t?"Ganhei de "+by+"! Derrubei as 6 bolas em "+plural(b)+", contra "+t+". Duvido você fazer em menos!"
-  :b===t?"Empatei com "+by+" em "+plural(b)+". Duvido você fazer em menos!":by+" derrubou as 6 bolas em "+plural(t)+". Quero ver você ganhar!")+"\n"+chalLink();
+ const t=chal.target,b=chal.best,by=chal.by||"meu amigo",fez=T().fez,eu=Maius(primeira(fez(b)));
+ return(t===null?eu+". "+duvido():melhor(b,t)?"Ganhei de "+by+"! "+eu+", contra "+t+". "+duvido()
+  :b===t?"Empatei com "+by+" em "+T().fmt(b)+". "+duvido():by+" "+fez(t)+". Quero ver você ganhar!")+"\n"+chalLink();
 }
 async function sendChal(){ // só texto: assim o link nunca se perde no caminho
  const text=chalText();
@@ -508,10 +601,30 @@ async function sendChal(){ // só texto: assim o link nunca se perde no caminho
  const url="https://wa.me/?text="+encodeURIComponent(text);if(!window.open(url,"_blank"))location.href=url;
 }
 function readChal(q){ // link de outra pessoa: só aceita o que faz sentido
- const m=/^([0-9a-z]{1,7})-([0-9]{1,3})$/.exec(q.get("desafio")||"");if(!m)return null;
- const seed=parseInt(m[1],36),target=+m[2];
- return seed<4294967296&&target>0?{seed,target,by:cleanName(q.get("de"))}:null;
+ const m=/^([0-9a-z]{1,7})-([0-9]{1,3})(?:-([1-7]))?$/.exec(q.get("desafio")||"");if(!m)return null;
+ const seed=parseInt(m[1],36),target=+m[2],type=+(m[3]||0);
+ return seed<4294967296&&(CH[type].low?target>0:target<=CH[type].max)?{type,seed,target,by:cleanName(q.get("de"))}:null;
 }
+/* escolha do desafio: um cartão pra cada, com desenho, regra e recorde */
+function chalIcon(type){
+ const b=(x,c,y=14,r=8)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.42+'" fill="#fbf7ec"/>',C=COLORS,t=(x,s,c="#F1EADB")=>'<text x="'+x+'" y="19" font-size="15" font-weight="800" fill="'+c+'">'+s+"</text>";
+ const hole='<circle cx="60" cy="14" r="10" fill="#050403" stroke="#FFD666" stroke-width="3"/>',num=(x,n)=>b(x,C[n])+'<text x="'+x+'" y="16.6" font-size="7" font-weight="800" text-anchor="middle" fill="#14201A">'+n+"</text>";
+ const seta='<path d="M30 14h14m-4-4 4 4-4 4" fill="none" stroke="#F1EADB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+ return'<svg viewBox="0 0 84 28" aria-hidden="true">'+[b(12,C[1])+b(32,C[2])+b(52,C[3])+b(72,C[6]),
+  t(0,"3×")+b(36,C[5])+b(54,C[2],8,6)+b(54,C[3],21,6)+b(68,C[6],14,6),num(12,1)+num(34,2)+num(56,3)+t(68,"…"),b(16,C[2])+seta+hole,
+  b(12,C[1])+b(34,"#151515")+'<circle cx="34" cy="14" r="11" fill="none" stroke="#E2452F" stroke-width="2"/>'+b(56,C[2])+b(76,"#151515",14,7),
+  b(12,C[1])+b(30,C[3])+b(48,C[6])+'<path d="M62 8l12 12m0-12L62 20" stroke="#E2452F" stroke-width="3" stroke-linecap="round"/>',
+  '<circle cx="60" cy="14" r="12.5" fill="rgba(241,234,219,.18)" stroke="#F1EADB"/><circle cx="60" cy="14" r="5" fill="#E2452F"/><circle cx="14" cy="14" r="8" fill="#F1EADB"/>'+seta,
+  '<circle cx="14" cy="14" r="10.5" fill="none" stroke="#FFD666" stroke-width="2.4"/><path d="M14 8v6l4 3" fill="none" stroke="#FFD666" stroke-width="2.4" stroke-linecap="round"/>'+b(40,C[1])+b(58,C[2])+b(76,C[3])][type]+"</svg>";
+}
+function openChalMenu(){
+ const rec=chalRecs(),box=$("chalGrid");box.textContent="";
+ CH.forEach((q,type)=>{const e=document.createElement("button");e.type="button";e.className="card";e.innerHTML=chalIcon(type)+"<b></b><span></span><i></i>";
+  e.children[1].textContent=q.nome;e.children[2].textContent=q.regra;const n=rec[type];if(Number.isInteger(n))e.children[3].textContent="recorde: "+q.fmt(n);
+  e.addEventListener("click",()=>{audio();startChal({type,seed:newSeed()});});box.append(e);});
+ $("menu").classList.add("hidden");$("chalMenu").classList.remove("hidden");$("chalMenu").firstElementChild.scrollTop=0;enterGame();
+}
+function closeChalMenu(){$("chalMenu").classList.add("hidden");$("menu").classList.remove("hidden");}
 function freeSpot(b,home){ // ponto livre mais perto de onde a bola mora
  for(let ring=0;ring<40;ring++)for(let a=0;a<(ring?12:1);a++){
   const x=home.x+Math.cos(a/12*6.283)*ring*16,y=home.y+Math.sin(a/12*6.283)*ring*16;
@@ -779,9 +892,9 @@ function hitFx(x,y,v){
  if(v>520){ring(x,y,9+16*i,0.2,"255,246,214");shake=Math.max(shake,Math.min(6,(v-520)/320));}
 }
 function pocketFx(b,p){
- if(trace)trace("fall",[{q:b.q,n:b.n,x:b.x,y:b.y,vx:b.vx,vy:b.vy},p]);
+ if(trace)trace("fall",[{q:b.q,n:face(b),x:b.x,y:b.y,vx:b.vx,vy:b.vy},p]);
  if(sim)return;
- falls.push({b:{q:b.q||ballQ(b.n),n:b.n},x:b.x,y:b.y,vx:b.vx,vy:b.vy,p,z:0,vz:0,t:0,acc:0,rest:0});
+ falls.push({b:{q:b.q||ballQ(b.n),n:face(b)},x:b.x,y:b.y,vx:b.vx,vy:b.vy,p,z:0,vz:0,t:0,acc:0,rest:0});
  buzz(b.n===0?[40,50,40]:28);
 }
 /* a bola tomba na beirada, cai com a gravidade, bate no couro do fundo, quica e
@@ -879,7 +992,7 @@ function shoot(angle,pw,sp,cuePos,lv){
  for(const b of balls){b.x=q3(b.x);b.y=q3(b.y);}
  lv=lv||launch(angle,pw,sp);
  c.vx=lv[0];c.vy=lv[1];c.sx=lv[2];c.sy=lv[3];c.wz=lv[4];
- lastClip={balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,active:b.active,q:b.q||ballQ(b.n)})),lv:[...lv],angle,pw,sp:{...sp},
+ lastClip={balls:balls.map(b=>({n:b.n,skin:b.skin,x:b.x,y:b.y,active:b.active,q:b.q||ballQ(b.n)})),lv:[...lv],angle,pw,sp:{...sp},
   who:mode==="solo"||mode==="desafio"?myName:nameOf(turn),color:PLAYER_COLORS[mode==="solo"?0:turn],first:shotNo===0&&mode!=="desafio",team:teamOf(turn),info:null};
  shotNo++;stepAcc=0;placing=false;$("placeBtn").classList.add("hidden");
  shotInfo={pocketed:[],scratch:false,firstHit:null,shooter:turn,
@@ -952,6 +1065,7 @@ function substep(h){
     sfx.ball(-vn,a.x,a.y,-vn>500&&shotInfo&&shotInfo.firstHit===null&&balls.filter(q=>q!==o&&q.n&&q.active&&hyp(q.x-o.x,q.y-o.y)<2.3*R).length>1);}
    hitFx(a.x+nx*R,a.y+ny*R,-vn);
    if(shotInfo&&phase==="rolling"){
+    if(a.n===0&&b.skin||b.n===0&&a.skin)shotInfo.mine=true;
     if(a.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=b.n;
     if(b.n===0&&shotInfo.firstHit===null)shotInfo.firstHit=a.n;
    }
@@ -968,6 +1082,7 @@ function cushionHit(b,p,q){
  b.x+=nx*(R-d);b.y+=ny*(R-d);
  const vn=b.vx*nx+b.vy*ny;
  if(vn>=0)return;
+ if(b.n===0&&shotInfo)shotInfo.rail=true;
  const tx=-ny,ty=nx,hit=-vn;
  const out=hit*(0.82-0.12*Math.min(1,hit/1500));   // pancada forte perde mais
  let vt=(b.vx*tx+b.vy*ty)*0.90;
@@ -987,7 +1102,7 @@ function pocketBall(b){
  b.active=false;b.vx=0;b.vy=0;b.sx=0;b.sy=0;b.wz=0;sfx.pocket(near.x,near.y,v);
  if(shotInfo&&phase==="rolling"){
    if(b.n===0){shotInfo.scratch=true;popText("Branca caiu",true);}
-  else{shotInfo.pocketed.push(b.n);const k=shotInfo.pocketed.length;
+  else{shotInfo.pocketed.push(b.n);(shotInfo.at=shotInfo.at||{})[b.n]=POCKETS.indexOf(near);const k=shotInfo.pocketed.length;
    if(k>1)popText(["Dupla!","Tripla!","Que isso!"][Math.min(k,4)-2]);}
  }
 }
@@ -1085,7 +1200,7 @@ function validCuePos(x,y){
 function showOver(){
  const fresh=$("over").classList.contains("hidden"),mine=myPlayer!==null&&teamOf(myPlayer)===winner,alone=mode==="local";
  $("toast").classList.add("hidden");closeAsk();
- for(const k of["btnChalImg","btnChalNew"])$(k).classList.toggle("hidden",mode!=="desafio");
+ for(const k of["btnChalImg","btnChalNew","btnChalMenu"])$(k).classList.toggle("hidden",mode!=="desafio");
  $("overStatus").textContent="";$("over").classList.remove("hidden");
  if(mode==="desafio"){$("btnShare").classList.remove("hidden");chalOver(fresh);return;}
  $("shareTxt").textContent="Zoar com o resultado";$("btnRematch").textContent="Revanche";
@@ -1101,10 +1216,10 @@ function showOver(){
 /* ============ resultado em imagem: pra status e conversa ============ */
 const eList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" e "+a[a.length-1];
 function chalInfo(){
- const b=chal.best,t=chal.target,me=myName||"Eu",by=chal.by||"um amigo",balls=[1,2,3,5,6,12];
- if(!t)return{win:me,verb:"derrubou as 6 bolas e",lose:"desafia você",big:plural(b),tease:"duvido fazer em menos",balls,text:chalText()};
- const up=b<=t;
- return{win:up?me:by,verb:b===t?"empatou com":up?"ganhou de":"ainda ganha de",lose:up?by:me,rows:up?[[me,b],[by,t]]:[[by,t],[me,b]],tease:"tacadas pra derrubar as 6 bolas",balls,text:chalText()};
+ const b=chal.best,t=chal.target,me=myName||"Eu",by=chal.by||"um amigo",q=T(),balls=q.show,text=chalText();
+ if(t===null)return{win:me,verb:"no desafio",lose:q.nome,big:q.fmt(b),tease:"duvido fazer "+(q.low?"em menos":"mais"),balls,text};
+ const up=!melhor(t,b);
+ return{win:up?me:by,verb:b===t?"empatou com":up?"ganhou de":"ainda ganha de",lose:up?by:me,rows:up?[[me,b],[by,t]]:[[by,t],[me,b]],tease:q.nome+": "+(q.low?"menos ":"mais ")+q.oque+" ganha",balls,text};
 }
 function resultInfo(){ // tudo que a imagem diz, já com os nomes
  if(mode==="desafio")return chalInfo();
@@ -1707,7 +1822,7 @@ function fillWho(){ // quem joga, com o da vez aceso
  const add=(t,c)=>{const e=document.createElement("span");e.textContent=t;if(c)e.className=c;el.append(e);};
  const one=p=>add((np>2&&!nameOf(p)?"J"+(p+1):label(p))+(np===3?" · "+remaining(p).length:""),"p"+(p===turn&&phase!=="over"?" on":"")+(seatOut(p)?" out":""));
  if(mode==="solo"){add("Treino");return;}
- if(mode==="desafio"){add(chal.target?"Vencer "+(chal.by||"o amigo")+": menos de "+plural(chal.target):"Desafio");return;}
+ if(mode==="desafio"){add(chal.target!==null?"Vencer "+(chal.by||"o amigo")+": "+(T().low?"menos de ":"mais de ")+T().fmt(chal.target):T().nome);return;}
  if(np===4){one(0);add("+");one(2);add(" "+score[0]+" × "+score[1]+" ","pts");one(1);add("+");one(3);}
  else if(np===3)[0,1,2].forEach(one);
  else{const a=myPlayer||0;one(a);add(" "+score[a]+" × "+score[1-a]+" ","pts");one(1-a);}
@@ -1754,7 +1869,7 @@ function syncDOM(){
  if(mode==="solo"){
   turnTxt="atire à vontade";grp="encaçapadas: "+soloCount+" de 15";
  }else if(mode==="desafio"){
-  const n=chalLeft();turnTxt=plural(chalShots());grp=n===1?"falta 1 bola":"faltam "+n+" bolas";
+  [turnTxt,grp]=chalHud();
  }else{
   mine=phase!=="over"&&myTurn();
   turnTxt=phase==="over"?"fim de jogo":mode==="local"?vezDe(turn)
@@ -1829,9 +1944,9 @@ function draw(){
  applyView();
  try{drawTable();}catch(err){ctx.fillStyle="#17613a";ctx.fillRect(FL,FT,FR-FL,FB-FT);}
  const sorted=[...balls].sort((a,b)=>a.y-b.y);
- try{drawFalls(fdt);drawTrails();}catch(_){}
+ try{drawChal();drawFalls(fdt);drawTrails();}catch(_){}
  for(const b of sorted)if(b.active){try{drawBallShadow(b.x,b.y,R);}catch(_){}}
- for(const b of sorted)if(b.active){try{drawBall(b.x,b.y,b.n,R,b);}catch(err){
+ for(const b of sorted)if(b.active){try{drawBall(b.x,b.y,face(b),R,b);}catch(err){
   ctx.fillStyle=b.n===0?"#fff":(COLORS[b.n]||"#fff");ctx.beginPath();ctx.arc(b.x,b.y,R,0,7);ctx.fill();}}
  // BLINDAGEM: partida em andamento + bolas paradas = taco na mesa,
  // na sua vez, na vez do amigo, bola na mão ou fase estranha qualquer.
@@ -1919,7 +2034,7 @@ function recordClip(run,c,text){
  if(!clipTable)clipTable=buildTable(1.5);
  const falls0=ev.filter(e=>e.k==="fall"),key=falls0.length?falls0[falls0.length-1]:null,LEAD=.75,all=(frames.length-1)/60;
  const stopAt=Math.min(all,key?key.t+.9:9); // depois da última caçapa não tem mais o que ver
- const list=c.balls.map(b=>({n:b.n,q:b.q})),K=1.3,cy=665;
+ const list=c.balls.map(b=>({n:b.n,skin:b.skin,q:b.q})),K=1.3,cy=665;
  let mine={fx:[],falls:[],shake:0},gt=-LEAD,last=0,ei=0,hold=0,hit=false,zoom=0;
  g.font="400 64px Placa,sans-serif";const size=Math.min(64,Math.floor(64*640/g.measureText(text).width));
  const paint=(dt,slow)=>{
@@ -1934,7 +2049,7 @@ function recordClip(run,c,text){
    list.forEach((b,i)=>{b.on=!!f[i];if(f[i]){b.x=f[i][0];b.y=f[i][1];b.q=f[i][2];}});
    const on=list.filter(b=>b.on).sort((a,b)=>a.y-b.y);
    for(const b of on)drawBallShadow(b.x,b.y,R);
-   for(const b of on)drawBall(b.x,b.y,b.n,R,b);
+   for(const b of on)drawBall(b.x,b.y,face(b),R,b);
    drawFx(dt);
    if(gt<.3){ // taco recua, bate e some
     const p0=c.balls[0],k=gt<0?(gt+LEAD)/LEAD:1,back=k<.8?Math.sin(k/.8*Math.PI/2):1-(k-.8)/.2;
@@ -2305,9 +2420,9 @@ $("chat").addEventListener("pointerdown",e=>{if(e.target===$("chat"))closeChat()
 $("chatForm").addEventListener("submit",e=>{e.preventDefault();sendChat($("chatInput").value);});
 addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button"))play("ui",0.3,1,0,9000);});
 let toastTimer=null;
-function toast(t){
+function toast(t,ms){
  const el=$("toast");el.textContent=t;el.classList.remove("hidden");
- clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),2600);
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),ms||2600);
 }
 
 /* ============ rede online: rota segura (443) + reserva ============ */
@@ -2394,7 +2509,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=24&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=25&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -2897,15 +3012,16 @@ function savedMatch(){
 function drawResume(){
  const r=savedMatch(),b=$("btnResume");b.classList.toggle("hidden",!r);if(!r)return;
  const who=(r.seats||[]).filter(q=>q.id!==r.id).map(q=>q.name).filter(Boolean).join(", ");
- $("resumeTxt").textContent=r.kind==="online"?"Voltar pra sala"+(who?" com "+who:" "+r.code):r.kind==="cpu"?"Continuar contra o computador":r.kind==="solo"?"Continuar o treino":r.kind==="desafio"?"Continuar o desafio":"Continuar a partida";
+ $("resumeTxt").textContent=r.kind==="online"?"Voltar pra sala"+(who?" com "+who:" "+r.code):r.kind==="cpu"?"Continuar contra o computador":r.kind==="solo"?"Continuar o treino":r.kind==="desafio"?"Continuar: "+(CH[r.chal.type]||CH[0]).nome:"Continuar a partida";
 }
 async function resumeMatch(){
  const r=savedMatch();if(!r)return false;
  $("menu").classList.add("hidden");
  if(r.kind!=="online"){
   stopNet();mode=r.kind;np=r.np;cpuLevel=[0,1,2].includes(r.level)?r.level:1;seats=[];myPlayer=mode==="cpu"?0:null;
-  if(mode==="desafio")chal={...r.chal,by:cleanName(r.chal.by)};
-  clearTable();rack();applySnapshot(r.snap);soloCount=downCount();message=message||"";return true;
+  if(mode==="desafio"){const c=r.chal,type=CH[c.type]?c.type:0,low=CH[type].low;
+   chal={pts:0,t:0,...c,type,by:cleanName(c.by),target:marca(c.target,low),best:c.tries?marca(c.best,low):null};}
+  clearTable();if(mode==="desafio")chalRack(chal.seed,chal.type);else rack();applySnapshot(r.snap);soloCount=downCount();message=message||"";return true;
  }
  if(!r.isHost)return joinRoom(r.code);
  if(!await takeId(r.id)){$("menu").classList.remove("hidden");$("menuStatus").textContent="essa sala já está aberta em outra aba";return false;}
@@ -2943,7 +3059,7 @@ let backGuard=false;
 function enterGame(){keepAwake();if(!backGuard){backGuard=true;try{history.pushState({jogo:1},"");}catch(e){}}}
 addEventListener("popstate",()=>{
  backGuard=false;
- if(!wasInGame)return;
+ if(!wasInGame){if(!$("chalMenu").classList.contains("hidden"))closeChalMenu();return;}
  enterGame();
  if(!$("clipView").classList.contains("hidden"))closeClip();
  else if(!$("chat").classList.contains("hidden"))closeChat();
@@ -3202,8 +3318,8 @@ $("btnRematch").addEventListener("click",()=>{
 $("btnMenu2").addEventListener("click",()=>{leaveMatch();});
 $("btnShare").addEventListener("click",e=>askShare(e,mode==="desafio"?sendChal:shareResult));
 $("btnChalImg").addEventListener("click",askShare);
-$("btnChalNew").addEventListener("click",()=>startChal({seed:newSeed()}));
-$("btnChal").addEventListener("click",()=>{audio();ask("Desafio","Derrube as 6 bolas em poucas tacadas. Depois mande pro seu amigo tentar na mesma mesa.",[{t:"Jogar",c:"create",f:()=>startChal({seed:newSeed()})}]);});
+$("btnChalNew").addEventListener("click",()=>startChal({type:chal.type,seed:newSeed()}));
+$("btnChal").addEventListener("click",()=>{audio();openChalMenu();});$("chalBack").addEventListener("click",closeChalMenu);$("btnChalMenu").addEventListener("click",()=>{leaveMatch();openChalMenu();});
 $("btnClip").addEventListener("click",openClip);$("btnOverClip").addEventListener("click",openClip);
 $("clipBack").addEventListener("click",closeClip);$("clipSend").addEventListener("click",sendClip);$("clipSave").addEventListener("click",saveClip);
 $("shareBack").addEventListener("click",()=>$("shareView").classList.add("hidden"));
@@ -3312,7 +3428,7 @@ function frame(now){
   if(drag&&drag.kind==="fine"&&canPlay()&&phase==="aim"){
    aimAngle=normAngle(aimAngle+drag.dir*dt*0.32);sendAimThrottled();
   }
-  cpuTick(now);
+  cpuTick(now);chalTick(now);
   if(strikeAnim){
    strikeAnim.t+=dt/0.11; // ~110ms de avanço do taco
    if(strikeAnim.t>=1)finishStrike();
@@ -3347,7 +3463,7 @@ if(params.get("sala")){
  const c=readChal(params),r=savedMatch(),clean=()=>{try{history.replaceState(null,"",location.pathname);}catch(e){}};
  let open=false;try{open=sessionStorage.getItem("cacapa_aberta")==="1";}catch(e){}
  if(open&&r){clean();resumeMatch();}
- else{drawResume();ask((c.by||"Um amigo")+" te desafiou!","Derrubou as 6 bolas em "+plural(c.target)+". Duvida você fazer em menos.",[{t:"Aceitar",c:"create",f:()=>{audio();clean();startChal(c);}}]);}
+ else{drawResume();ask((c.by||"Um amigo")+" te desafiou!",CH[c.type].nome+": "+CH[c.type].fez(c.target)+". Duvida você fazer "+(CH[c.type].low?"em menos":"mais")+". "+(c.type?CH[c.type].regra+".":""),[{t:"Aceitar",c:"create",f:()=>{audio();clean();startChal(c);}}]);}
 }else if(!params.get("solo")&&!params.get("teste")){
  let open=false;try{open=sessionStorage.getItem("cacapa_aberta")==="1";}catch(e){}
  if(open&&savedMatch())resumeMatch();else drawResume(); // recarregou no meio: volta direto
@@ -3355,7 +3471,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:24,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:25,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
