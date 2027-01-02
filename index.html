@@ -1415,11 +1415,9 @@ function sphereShade(px,cellX,cellY){ // luz pré-calculada por tamanho e posiç
   s.nx[k]=x;s.ny[k]=y;s.nz[k]=z;s.a[k]=a;
   const lam=Math.max(0,x*L[0]+y*L[1]+z*L[2]);
   s.dif[k]=(0.26+0.86*lam)*(0.80+0.20*z);
-  // reflexo da luminária (retângulo suave) + ponto quente
-  const rx=2*z*x-H[0]*1.55,ry=2*z*y-H[1]*1.55+0.20;
-  const box=(1-smooth(0.20,0.36,Math.abs(rx+0.10)))*(1-smooth(0.07,0.20,Math.abs(ry+0.12)));
-  const hot=Math.pow(Math.max(0,x*H[0]+(y+0.16)*H[1]+z*H[2]),110);
-  s.spec[k]=Math.min(1,box*0.62+hot*0.55+Math.pow(1-z,3)*0.10);
+  // brilho da luminária: ponto redondo no alto da bola (não cobre o número), puxado pro lado da luz
+  const hx=x-(H[0]*0.45-0.34),hy=y-(H[1]*0.45-0.38),h2=hx*hx+hy*hy;
+  s.spec[k]=Math.min(1,Math.exp(-h2/0.011)*0.9+Math.exp(-h2/0.09)*0.16+Math.pow(1-z,3)*0.10);
   s.bounce[k]=Math.pow(1-z,1.6)*(0.45+0.25*y); // verde do pano refletido na borda
  }
  shadeCache.set(key,s);return s;
@@ -1765,14 +1763,16 @@ function drawAim(angle,ghost){
  }
  // taco atras da branca: recua puxando a forca, avanca e bate ao soltar
  const shownPower=ghost&&remoteAim&&Number.isFinite(remoteAim.power)?remoteAim.power:power;
+ const spinOff=ghost?(remoteAim&&remoteAim.spin):spin;
+ // com efeito lateral a ponteira bate fora do meio: chega mais perto pra encostar na bola
+ const off=spinOff?Math.max(-1,Math.min(1,spinOff.x||0))*R*0.55:0,toque=Math.sqrt(R*R-off*off)+1;
  let gap=R+13+shownPower*82+Math.sin(performance.now()/480)*2.2 // respiro leve mirando
   +(shownPower>0.7?Math.sin(performance.now()/14)*(shownPower-0.7)*3.5:0); // treme na força alta
  const anim=ghost?remoteStrike:strikeAnim;
  if(anim){
   const t=Math.min(1,anim.t);
-  gap=(R+13+anim.power*82)*(1-t*t)+(R+1)*t*t; // avanca rapido ate encostar
+  gap=(R+13+anim.power*82)*(1-t*t)+toque*t*t; // avanca rapido ate encostar
  }
- const spinOff=ghost?(remoteAim&&remoteAim.spin):spin;
  try{drawCueStick(c.x,c.y,g.dx,g.dy,gap,ghost,shownPower,spinOff);}
  catch(err){try{drawFallbackCue(c.x,c.y,g.dx,g.dy,gap,ghost);}catch(_){}}
  ctx.restore();
@@ -1991,7 +1991,7 @@ function draw(){
  if(followAnim&&phase==="rolling"){
   const f=followAnim,t=(performance.now()-f.t0)/320;
   if(t<1){
-   const go=R+1-(10+f.power*26)*(1-Math.pow(1-Math.min(1,t*2.2),3));
+   const so=Math.max(-1,Math.min(1,f.spin&&f.spin.x||0))*R*0.55,go=Math.sqrt(R*R-so*so)+1-(10+f.power*26)*(1-Math.pow(1-Math.min(1,t*2.2),3));
    ctx.save();ctx.globalAlpha=1-Math.max(0,(t-0.5)*2);
    drawCueStick(f.cue.x,f.cue.y,Math.cos(f.angle),Math.sin(f.angle),go,f.ghost,f.power,f.spin);
    ctx.restore();
@@ -2537,7 +2537,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=27&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=28&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -3499,7 +3499,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:27,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:28,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
