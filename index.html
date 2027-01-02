@@ -894,38 +894,44 @@ function hitFx(x,y,v){
 function pocketFx(b,p){
  if(trace)trace("fall",[{q:b.q,n:face(b),x:b.x,y:b.y,vx:b.vx,vy:b.vy},p]);
  if(sim)return;
- falls.push({b:{q:b.q||ballQ(b.n),n:face(b)},x:b.x,y:b.y,vx:b.vx,vy:b.vy,p,z:0,vz:0,t:0,acc:0,rest:0});
+ // quem chega muito forte bate no couro e morre ali; quem chega parando tomba pro meio
+ let vx=b.vx,vy=b.vy;const v=hyp(vx,vy),d=hyp(p.x-b.x,p.y-b.y)||1;
+ if(v>340){vx*=340/v;vy*=340/v;}else if(v<90){vx=(p.x-b.x)/d*90;vy=(p.y-b.y)/d*90;}
+ falls.push({b:{q:b.q||ballQ(b.n),n:face(b)},x:b.x,y:b.y,vx,vy,p,z:0,vz:0,t:0,acc:0});
  buzz(b.n===0?[40,50,40]:28);
 }
-/* a bola tomba na beirada, cai com a gravidade, bate no couro do fundo, quica e
-   para no escuro. z = quanto já desceu. Passo fixo: igual em qualquer celular. */
-const FALL_G=2900,FALL_Z=44;
+/* a bola tomba na beirada, encosta no couro do fundo e some no escuro, uma vez
+   só, sem quicar de volta. z = quanto já desceu. Passo fixo: igual em todo celular. */
+const FALL_G=2300,FALL_Z=46;
 function stepFall(f,h){
  const dx=f.x-f.p.x,dy=f.y-f.p.y,d=hyp(dx,dy)||1e-6,nx=dx/d,ny=dy/d;
- f.vz+=FALL_G*(f.z<R?Math.min(1,0.3+Math.max(0,f.p.r-d)/R):1)*h; // enquanto apoia na beirada, desce devagar
- if(f.z<R){const a=FALL_G*0.45*Math.min(1,d/R)*h;f.vx-=nx*a;f.vy-=ny*a;}
+ const apoio=Math.max(0,Math.min(1,(d-f.p.r+R)/R)); // 1 = meio pendurada na beirada
+ f.vz+=FALL_G*(1-0.65*apoio)*h;
+ const a=1100*Math.min(1,d/f.p.r)*h;f.vx-=nx*a;f.vy-=ny*a; // a borda inclinada puxa pra dentro
  f.x+=f.vx*h;f.y+=f.vy*h;f.z+=f.vz*h;
- const lim=f.p.r-R*0.72,vr=f.vx*nx+f.vy*ny;
- if(d>lim&&vr>0){ // bateu na parede da caçapa
-  f.vx-=1.38*vr*nx;f.vy-=1.38*vr*ny;f.vx*=0.8;f.vy*=0.8;f.vz=Math.max(f.vz,60);
-  if(vr>250)shake=Math.max(shake,Math.min(1.4,vr/900));}
- if(d>lim&&f.z>R*0.6){const k=Math.min(d-lim,160*h);f.x-=nx*k;f.y-=ny*k;}
- if(f.z>FALL_Z){f.z=FALL_Z;f.vz=f.vz>140?-f.vz*0.28:0;f.vx*=0.6;f.vy*=0.6;if(!f.vz)f.rest+=h;}
- const sp=hyp(f.vx,f.vy);if(sp>8)f.b.q=qMul(qAxis(f.vy,f.vx,0,sp*h/R),f.b.q);
+ const lim=f.p.r-R*0.8,vr=f.vx*nx+f.vy*ny;
+ if(d>lim&&vr>0&&f.z>R*0.3){ // couro do fundo: amortece, quase não devolve
+  f.vx=(f.vx-1.08*vr*nx)*0.45;f.vy=(f.vy-1.08*vr*ny)*0.45;
+  if(vr>230)shake=Math.max(shake,Math.min(1.4,vr/900));}
+ const sp=hyp(f.vx,f.vy);if(sp>8&&f.z<R)f.b.q=qMul(qAxis(f.vy,f.vx,0,sp*h/R),f.b.q); // só gira enquanto apoia
 }
 function drawFalls(dt){
  for(const f of falls){
   f.t+=dt;f.acc=Math.min(0.05,f.acc+dt);
-  while(f.acc>=1/240){f.acc-=1/240;stepFall(f,1/240);}
-  const out=Math.max(0,1-f.rest/0.35);if(!out)continue;
-  if(f.z<R)drawBallShadow(f.x,f.y,R*(1-f.z/R*0.5));
-  const s=120/(120+f.z),e=ballSprite(f.x,f.y,f.b.n,R,f.b),k=s*R*e.px/(e.px-2),dark=Math.min(1,f.z/FALL_Z);
-  ctx.save();ctx.beginPath();ctx.arc(f.p.x,f.p.y,f.p.r+R*Math.max(0,1-f.z/R),0,7);ctx.clip(); // a beirada tampa a bola
-  ctx.globalAlpha=out;ctx.drawImage(e.c,f.x-k,f.y-k,2*k,2*k);
-  ctx.fillStyle="rgba(4,3,2,"+0.74*Math.pow(dark,0.8)+")";ctx.beginPath();ctx.arc(f.x,f.y,s*R+0.4,0,7);ctx.fill();
+  while(f.acc>=1/240&&f.z<FALL_Z){f.acc-=1/240;stepFall(f,1/240);}
+  const k=Math.min(1,f.z/FALL_Z);if(k>=1)continue;
+  if(f.z<R*0.6)drawBallShadow(f.x,f.y,R*(1-f.z/R));
+  const s=1-0.28*k,e=ballSprite(f.x,f.y,f.b.n,R,f.b),m=s*R*e.px/(e.px-2),alfa=1-smooth(0.72,1,k);
+  ctx.save();ctx.beginPath();ctx.arc(f.p.x,f.p.y,f.p.r+R*Math.max(0,1-f.z/(R*0.7)),0,7);ctx.clip(); // a beirada tampa a bola
+  ctx.globalAlpha=alfa;ctx.drawImage(e.c,f.x-m,f.y-m,2*m,2*m);
+  ctx.beginPath();ctx.arc(f.x,f.y,s*R+0.4,0,7);
+  ctx.fillStyle="rgba(3,2,1,"+0.9*Math.pow(k,0.85)+")";ctx.fill(); // quanto mais funda, mais escura
+  const g=ctx.createRadialGradient(f.p.x,f.p.y,f.p.r*0.3,f.p.x,f.p.y,f.p.r); // sombra da borda
+  g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,"+0.85*Math.min(1,f.z/R)+")");
+  ctx.fillStyle=g;ctx.fill();
   ctx.restore();
  }
- falls=falls.filter(f=>f.rest<0.35&&f.t<2);
+ falls=falls.filter(f=>f.z<FALL_Z&&f.t<2);
 }
 function drawTrails(){ // rastro curto só nas bolas rápidas
  ctx.save();ctx.lineCap="round";
@@ -2537,7 +2543,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=28&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=29&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -3499,7 +3505,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:28,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:29,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
