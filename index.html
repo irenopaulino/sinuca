@@ -1644,7 +1644,8 @@ function buildTable(s){
   g.fillStyle=deep;g.fillRect(p.x-p.r,p.y-p.r,2*p.r,2*p.r);g.restore();
   // borda do pano dobrando pra dentro do buraco
   const lip=(r,w,c,k)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(p.x,p.y,r,out+Math.PI-k,out+Math.PI+k);g.stroke();};
-  lip(p.r+1.6,2.6,"rgba(0,20,13,.38)",1.55);lip(p.r-0.5,1.1,"rgba(150,232,196,.42)",1.35);
+  g.save();if(!corner){g.beginPath();g.rect(p.x-40,(FT+FB)/2+sy*(FB-FT)/2,80,-sy*40);g.clip();}
+  lip(p.r+1.6,2.6,"rgba(0,20,13,.38)",1.55);lip(p.r-0.5,1.1,"rgba(150,232,196,.42)",1.35);g.restore();
   // ferragem: peça inteira sobre o canto (ou o meio) da borda, simétrica
   const pts=[];
   if(corner){
@@ -1664,11 +1665,14 @@ function buildTable(s){
   brass.addColorStop(.75,"#7a5a26");brass.addColorStop(1,"#4a3514");
   g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=6*s;g.shadowOffsetY=3*s;g.fillStyle=brass;poly(pts);g.fill();g.restore();
   g.strokeStyle="rgba(40,26,6,.75)";g.lineWidth=0.9;poly(pts);g.stroke();
-  // rolete de couro acolchoando a beirada de fora
-  const k=corner?1.75:1.2;
-  g.lineCap="round";
+  // rolete de couro: termina no mesmo corte reto do latão, sem ponta sobrando
+  g.save();g.beginPath();
+  if(corner)g.rect(p.x-sx*17,p.y-sy*17,sx*57,sy*57);
+  else g.rect(p.x-40,(FT+FB)/2+sy*((FB-FT)/2+16),80,sy*40);
+  g.clip();
+  const k=corner?1.95:1.6;
   for(const [w,c,d] of[[4.6,"#1a0e06",1.6],[1.6,"rgba(150,100,60,.55)",2.4]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(p.x,p.y,p.r+d,out-k,out+k);g.stroke();}
-  g.lineCap="butt";
+  g.restore();
  }
  // ---- luz: poça quente da luminária, sala no escuro (mapa pequeno ampliado) ----
  const lm=texture(W,H,0.25,(x,y)=>{
@@ -2533,7 +2537,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=26&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=27&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -3495,7 +3499,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:26,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:27,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
