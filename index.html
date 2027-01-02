@@ -1623,30 +1623,52 @@ function buildTable(s){
  };
  for(let i=1;i<8;i++){if(i===4)continue;const x=FL+(FR-FL)*i/8;pearl(x,FT-25);pearl(x,FB+25);}
  for(let i=1;i<4;i++){const y=FT+(FB-FT)*i/4;pearl(FL-25,y);pearl(FR+25,y);}
- // ---- caçapas: ferragem de latão, couro e fundo ----
+ // ---- caçapas: boca aberta no pano, couro só por fora e ferragem de latão na madeira ----
  for(const p of POCKETS){
-  const corner=p.x!==MID,out=Math.atan2(p.y-(FT+FB)/2,corner?p.x-MID:0);
-  const a0=out-(corner?2.05:1.6),a1=out+(corner?2.05:1.6),ro=p.r+11;
-  const brass=g.createLinearGradient(p.x-ro,p.y-ro,p.x+ro,p.y+ro);
-  brass.addColorStop(0,"#f3dda0");brass.addColorStop(.3,"#a57f3c");brass.addColorStop(.52,"#dfc077");
-  brass.addColorStop(.75,"#7a5a26");brass.addColorStop(1,"#4a3514");
-  g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=6*s;g.shadowOffsetY=3*s;
-  g.fillStyle=brass;g.beginPath();g.arc(p.x,p.y,ro,a0,a1);g.arc(p.x,p.y,p.r+1,a1,a0,true);g.closePath();g.fill();g.restore();
-  g.strokeStyle="rgba(255,240,195,.45)";g.lineWidth=0.9;g.beginPath();g.arc(p.x,p.y,ro-1.6,a0,a1);g.stroke();
-  const leather=g.createRadialGradient(p.x,p.y,p.r-3,p.x,p.y,p.r+4);
-  leather.addColorStop(0,"#120a05");leather.addColorStop(.6,"#43260f");leather.addColorStop(1,"#1d0f06");
-  g.fillStyle=leather;g.beginPath();g.arc(p.x,p.y,p.r+3,0,7);g.fill();
-  const hole=g.createRadialGradient(p.x+Math.cos(out)*5,p.y+Math.sin(out)*5,2,p.x,p.y,p.r);
-  hole.addColorStop(0,"#000000");hole.addColorStop(.7,"#050403");hole.addColorStop(1,"#1b130b");
-  g.fillStyle=hole;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill();
-  g.save();g.beginPath();g.arc(p.x,p.y,p.r-1,0,7);g.clip();
-  g.strokeStyle="rgba(200,180,140,.11)";g.lineWidth=0.9;g.beginPath();
+  const corner=p.x!==MID,sx=corner?Math.sign(p.x-MID):0,sy=Math.sign(p.y-(FT+FB)/2),out=Math.atan2(sy,sx); // canto: 45° exatos
+  // buraco: fundo preto, parede de couro aparecendo do lado de fora, rede fraquinha
+  g.save();g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.clip();
+  const ox=Math.cos(out),oy=Math.sin(out);
+  const hole=g.createRadialGradient(p.x-ox*4,p.y-oy*4,2,p.x,p.y,p.r);
+  hole.addColorStop(0,"#000000");hole.addColorStop(.62,"#040302");hole.addColorStop(1,"#0d0805");
+  g.fillStyle=hole;g.fillRect(p.x-p.r,p.y-p.r,2*p.r,2*p.r);
+  const wall=g.createLinearGradient(p.x+ox*p.r,p.y+oy*p.r,p.x,p.y);
+  wall.addColorStop(0,"rgba(96,58,30,.85)");wall.addColorStop(.45,"rgba(52,30,15,.35)");wall.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=wall;g.fillRect(p.x-p.r,p.y-p.r,2*p.r,2*p.r);
+  g.strokeStyle="rgba(190,165,125,.09)";g.lineWidth=0.8;g.beginPath();
   for(let k=-5;k<=5;k++){g.moveTo(p.x+k*6-p.r,p.y-p.r);g.lineTo(p.x+k*6+p.r,p.y+p.r);
    g.moveTo(p.x+k*6+p.r,p.y-p.r);g.lineTo(p.x+k*6-p.r,p.y+p.r);}
   g.stroke();
-  const deep=g.createRadialGradient(p.x,p.y,2,p.x,p.y,p.r);
-  deep.addColorStop(0,"rgba(0,0,0,.85)");deep.addColorStop(1,"rgba(0,0,0,0)");
-  g.fillStyle=deep;g.fillRect(p.x-p.r,p.y-p.r,p.r*2,p.r*2);g.restore();
+  const deep=g.createRadialGradient(p.x-ox*3,p.y-oy*3,2,p.x-ox*3,p.y-oy*3,p.r);
+  deep.addColorStop(0,"rgba(0,0,0,.95)");deep.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=deep;g.fillRect(p.x-p.r,p.y-p.r,2*p.r,2*p.r);g.restore();
+  // borda do pano dobrando pra dentro do buraco
+  const lip=(r,w,c,k)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(p.x,p.y,r,out+Math.PI-k,out+Math.PI+k);g.stroke();};
+  lip(p.r+1.6,2.6,"rgba(0,20,13,.38)",1.55);lip(p.r-0.5,1.1,"rgba(150,232,196,.42)",1.35);
+  // ferragem: peça inteira sobre o canto (ou o meio) da borda, simétrica
+  const pts=[];
+  if(corner){
+   const at=(u,v)=>[p.x+sx*u,p.y+sy*v],h=Math.sqrt(p.r*p.r-144),a1=Math.atan2(-h,12),a2=Math.atan2(12,-h);
+   pts.push(at(-17,29),at(13,29));
+   for(let i=1;i<=8;i++){const t=i/8,q=1-t;pts.push(at(q*q*13+2*q*t*29+t*t*29,q*q*29+2*q*t*29+t*t*13));}
+   pts.push(at(29,-17),at(12,-17));
+   for(let i=0;i<=24;i++){const t=a1+(a2-a1)*i/24;pts.push(at(Math.cos(t)*(p.r+.5),Math.sin(t)*(p.r+.5)));}
+   pts.push(at(-17,12));
+  }else{ // só a parte que fica sobre a madeira, atrás da borracha
+   const d=Math.abs((FT+FB)/2+sy*((FB-FT)/2+16)-p.y),arc=(r,volta)=>{const a=Math.asin(d/r);
+    for(let i=0;i<=24;i++){const t=a+(Math.PI-2*a)*(volta?24-i:i)/24;pts.push([p.x+Math.cos(t)*r,p.y+sy*Math.sin(t)*r]);}};
+   arc(p.r+8.5);arc(p.r+.5,true);
+  }
+  const brass=g.createLinearGradient(p.x-26,p.y-30,p.x+26,p.y+30);
+  brass.addColorStop(0,"#f3dda0");brass.addColorStop(.3,"#a57f3c");brass.addColorStop(.52,"#dfc077");
+  brass.addColorStop(.75,"#7a5a26");brass.addColorStop(1,"#4a3514");
+  g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=6*s;g.shadowOffsetY=3*s;g.fillStyle=brass;poly(pts);g.fill();g.restore();
+  g.strokeStyle="rgba(40,26,6,.75)";g.lineWidth=0.9;poly(pts);g.stroke();
+  // rolete de couro acolchoando a beirada de fora
+  const k=corner?1.75:1.2;
+  g.lineCap="round";
+  for(const [w,c,d] of[[4.6,"#1a0e06",1.6],[1.6,"rgba(150,100,60,.55)",2.4]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(p.x,p.y,p.r+d,out-k,out+k);g.stroke();}
+  g.lineCap="butt";
  }
  // ---- luz: poça quente da luminária, sala no escuro (mapa pequeno ampliado) ----
  const lm=texture(W,H,0.25,(x,y)=>{
@@ -1665,12 +1687,14 @@ function buildTable(s){
  }
  // reflexo da luminária no verniz das tabelas
  g.setTransform(s,0,0,s,0,0);g.globalCompositeOperation="screen";
+ g.save();g.beginPath();g.rect(0,0,W,H);for(const p of POCKETS){g.moveTo(p.x+p.r+4,p.y);g.arc(p.x,p.y,p.r+4,0,7);}g.clip("evenodd");
  for(const y of[OY+13,OY+OH-13]){
   g.save();g.translate(480,y);g.scale(1,0.035);
   const gl=g.createRadialGradient(0,0,0,0,0,300);
   gl.addColorStop(0,"rgba(255,222,170,.34)");gl.addColorStop(1,"rgba(255,222,170,0)");
   g.fillStyle=gl;g.beginPath();g.arc(0,0,300,0,7);g.fill();g.restore();
  }
+ g.restore();
  g.globalCompositeOperation="source-over";
  return c;
 }
@@ -2509,7 +2533,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=25&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=26&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -3471,7 +3495,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:25,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:26,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
