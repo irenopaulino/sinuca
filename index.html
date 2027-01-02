@@ -74,7 +74,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
 #btnMuteCtl .off,#btnMuteCtl.muted .on{display:none}
 #btnMuteCtl.muted .off{display:inline}
 #soloCtrls{position:fixed;left:4px;bottom:49px;z-index:8;display:flex;gap:5px;flex-wrap:nowrap}
-#hint{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(12,11,9,.82);border:1px solid var(--line);color:var(--ink);padding:4px 14px;border-radius:999px;font-size:13.5px;pointer-events:none;white-space:nowrap;max-width:96vw}
+#hint{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);z-index:7;background:rgba(12,11,9,.82);border:1px solid var(--line);color:var(--ink);padding:4px 14px;border-radius:999px;font-size:13.5px;pointer-events:none;white-space:nowrap;max-width:96vw}
 #spinModal{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
 #spinBox{background:var(--tinta);border:1px solid var(--line);border-radius:16px;padding:14px 18px;text-align:center}
 #spinTitle{font-weight:800;font-size:19px;color:var(--papel)}
@@ -84,11 +84,9 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
  #banner{flex-wrap:nowrap;padding:2px 8px}
  #banner .msg{display:none}
  #powerWrap{top:36px;height:calc(100vh - 44px);min-height:180px}
- #hint{bottom:6px}
  #ctrls{flex-direction:column}
  #soloCtrls{flex-direction:column;bottom:auto;top:82px}
- #placeBtn{bottom:10px}
- #toast{top:34px}
+ #placeBtn{bottom:10px;left:32%}
 }
 #btnFs{position:fixed;right:4px;bottom:4px;z-index:9}
 @media (orientation:landscape){#btnFs{left:4px;right:auto;top:36px}}
@@ -114,7 +112,7 @@ h1{margin:0 0 4px;font:400 30px/1.15 var(--placa);color:var(--papel)}
 #chatPhrases button.c{font-size:15px;padding:8px 4px}
 #bubble{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:14;background:#f4efe3;color:#1b160c;border-radius:14px;padding:7px 16px;font-size:18px;box-shadow:0 8px 22px rgba(0,0,0,.5);max-width:86vw;width:max-content;text-align:center;pointer-events:none;overflow-wrap:anywhere}
 #bubble b{font-size:12px;color:var(--verde);margin-right:7px}
-#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:11;background:rgba(12,11,9,.9);border:1px solid var(--line);padding:4px 14px;border-radius:999px;font-size:14px;pointer-events:none;max-width:92vw;text-align:center}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:11;background:rgba(12,11,9,.9);border:1px solid var(--line);padding:4px 14px;border-radius:999px;font-size:14px;pointer-events:none;max-width:92vw;text-align:center}
 #chatBox{touch-action:pan-y}
 @media (orientation:landscape){#banner>div{white-space:nowrap}#banner .grp{overflow:hidden;text-overflow:ellipsis;min-width:0}}
 @media (orientation:landscape) and (max-height:400px){
@@ -383,6 +381,7 @@ let soloCount=0,rackPos={};
 let myPlayer=null,isHost=false,roomCode="",connected=false;
 let shotInfo=null,winner=null,breaker=0,remoteAim=null,placing=false;
 let shotNo=0,gameNo=0,officialNo=-1,myShots=[],shotQueue=[],resolvedPhase="",pendingSnap=null; // conferência entre os dois celulares
+let dicaVista=false;try{dicaVista=localStorage.getItem("cacapa_dica")==="1";}catch(e){}
 let lastAimSent=0,shotsTaken=0,strikeAnim=null,remoteStrike=null; // avanço do taco ao soltar (meu e do amigo)
 let stoppedSince=0; // watchdog
 
@@ -1880,8 +1879,8 @@ function syncDOM(){
  $("soloCtrls").classList.toggle("hidden",!inGame);
  soloBtns.restart.classList.toggle("hidden",mode!=="solo"&&mode!=="desafio");soloBtns.back.classList.toggle("hidden",mode!=="solo");
  $("btnFs").classList.toggle("hidden",!inGame||!fsSupported());
- $("hint").classList.toggle("hidden",!(inGame&&shotsTaken<3&&phase==="aim"&&myTurn()));
- $("hint").style.bottom=view.portrait?"96px":"6px";
+ if(shotsTaken&&!dicaVista){dicaVista=true;try{localStorage.setItem("cacapa_dica","1");}catch(e){}} // o tutorial aparece uma vez só
+ $("hint").classList.toggle("hidden",!(inGame&&!dicaVista&&phase==="aim"&&myTurn()));
  if(!inGame){lastBannerKey="";return;}
  // barra de forca (DOM, sempre em pe): preenchimento direto
  const shownPower=myTurn()?power:(remoteAim&&Number.isFinite(remoteAim.power)?remoteAim.power:0);
@@ -2543,7 +2542,7 @@ function extractCode(text){
 }
 function roomTopic(){return "sinuca-ireno-v4/"+roomCode+"/sala";}
 function ntfyTopic(){return "sinuca-ireno-v4-"+roomCode.toLowerCase()+"-sala";}
-const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=29&sala=";
+const INVITE_BASE="https://irenopaulino.github.io/sinuca/?v=30&sala=";
 function inviteLink(){return INVITE_BASE+roomCode;}
 function waText(){
  return ["Bora uma sinuca? Tô te esperando na mesa do Caçapa.",
@@ -3505,7 +3504,7 @@ if(params.get("sala")){
 if(params.get("teste")==="1"){mode="local";np=2;$("menu").classList.add("hidden");newGame(0);}
 if(params.get("solo")==="1")startSolo();
 requestAnimationFrame(frame);
-window.__sinuca={version:29,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
+window.__sinuca={version:30,inviteLink,balls:()=>balls,shoot,step:stepPhysics,state:()=>({turn,groups,phase,winner,message,mode,connected,roomCode,soloCount,aimAngle,power,shotsTaken,strike:!!strikeAnim,myPlayer,banner:document.getElementById('banner').innerText,remoteAim}),
  newGame,rack,setAim:a=>aimAngle=a,doShoot,setPower:p=>power=p,view:()=>({...view}),cuePos:()=>({x:cue().x,y:cue().y}),
  markPos:n=>{const b=balls.find(x=>x.n===n);return b?markPos(b):null;},
  createRoom,joinRoom,snapshot,applySnapshot,onNetMessage,sendMsg,startSolo,soloBallsBack,soloAction,extractCode,waLink,waText,brokers:BROKERS,netInfo:()=>({connected,roomCode,isHost,ready:anyReady(),ntfy:readyCount("ntfy"),mqtt:readyCount("mqtt"),diag:diagText()}),net:{MiniMqtt,NtfyTransport,BROKERS,NTFY_HOSTS,ntfyTopic,roomTopic,transports:()=>transports},
